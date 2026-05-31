@@ -1,0 +1,2845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Scaling Strivers · COO Operating System</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap');
+
+  :root {
+    --navy: #0a1628;
+    --navy-2: #0d1d35;
+    --navy-3: #13294b;
+    --navy-soft: #1a2f4f;
+    --gold: #c9a961;
+    --gold-bright: #e0c074;
+    --gold-dim: #a8884a;
+    --paper: #f5f3ec;
+    --ink: #1a1a1a;
+    --text: #e8e6df;
+    --text-mut: #a8a59a;
+    --muted: #7a786e;
+    --line: rgba(255,255,255,0.08);
+    --line-strong: rgba(255,255,255,0.14);
+    --card: #14253f;
+    --card-2: #182a47;
+    --card-hover: #1d3050;
+    --ok: #5dcaa5;
+    --warn: #efb84a;
+    --bad: #e2776b;
+    --serif: 'Fraunces', Georgia, serif;
+    --sans: 'Inter', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: var(--sans);
+    background:
+      radial-gradient(1400px 700px at 85% -10%, rgba(201,169,97,0.06), transparent 60%),
+      radial-gradient(900px 500px at 10% 110%, rgba(93,202,165,0.04), transparent 60%),
+      linear-gradient(180deg, var(--navy) 0%, var(--navy-2) 100%);
+    color: var(--text);
+    min-height: 100vh;
+    padding-bottom: 80px;
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+  }
+
+  /* ===== TOP BAR ===== */
+  .topbar {
+    border-bottom: 1px solid var(--line);
+    padding: 24px 40px 22px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 16px;
+    position: relative;
+    background: rgba(10, 22, 40, 0.55);
+    backdrop-filter: blur(10px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, var(--gold), transparent 70%);
+  }
+  .tb-left .eyebrow {
+    font-size: 10px; letter-spacing: 0.35em; text-transform: uppercase;
+    color: var(--gold); font-weight: 600; margin-bottom: 6px;
+  }
+  .tb-title {
+    font-family: var(--serif); font-size: 26px; font-weight: 500;
+    letter-spacing: -0.01em; color: #fff; line-height: 1;
+  }
+  .tb-sub { font-size: 12.5px; color: var(--text-mut); margin-top: 6px; }
+  .tb-right { display: flex; gap: 14px; align-items: center; }
+  .tb-stat {
+    text-align: right; padding: 0 14px; border-left: 1px solid var(--line);
+  }
+  .tb-stat:first-child { border-left: none; }
+  .tb-stat-label { font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-mut); }
+  .tb-stat-value { font-family: var(--serif); font-size: 22px; font-weight: 500; color: var(--gold); margin-top: 2px; }
+
+  /* ===== NAV TABS ===== */
+  .tabs {
+    display: flex;
+    gap: 0;
+    padding: 0 40px;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    background: rgba(10, 22, 40, 0.4);
+    position: sticky;
+    top: 88px;
+    z-index: 90;
+  }
+  .tab {
+    padding: 16px 22px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    color: var(--text-mut);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    user-select: none;
+  }
+  .tab:hover { color: var(--gold-bright); }
+  .tab.active {
+    color: var(--gold);
+    border-bottom-color: var(--gold);
+  }
+
+  /* ===== MAIN CONTENT ===== */
+  main { padding: 40px; max-width: 1400px; margin: 0 auto; }
+
+  .view { display: none; animation: fadeIn 0.35s ease; }
+  .view.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* ===== TYPOGRAPHY ===== */
+  h1.view-title {
+    font-family: var(--serif);
+    font-size: 38px;
+    font-weight: 500;
+    color: #fff;
+    margin-bottom: 6px;
+    letter-spacing: -0.015em;
+  }
+  .view-sub {
+    color: var(--text-mut);
+    font-size: 14px;
+    margin-bottom: 36px;
+    max-width: 720px;
+  }
+  h2.section-title {
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 500;
+    color: #fff;
+    margin: 40px 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  h2.section-title .num {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--gold);
+    font-family: var(--sans);
+    font-weight: 600;
+  }
+  h3.sub-title {
+    font-family: var(--serif);
+    font-size: 17px;
+    color: var(--gold-bright);
+    margin: 24px 0 12px;
+    font-weight: 500;
+  }
+
+  /* ===== CARDS ===== */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 24px;
+    margin-bottom: 18px;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: var(--line-strong); }
+  .card-tight { padding: 18px 22px; }
+
+  .card-row { display: grid; gap: 18px; }
+  .row-2 { grid-template-columns: repeat(2, 1fr); }
+  .row-3 { grid-template-columns: repeat(3, 1fr); }
+  .row-4 { grid-template-columns: repeat(4, 1fr); }
+  @media (max-width: 900px) {
+    .row-2, .row-3, .row-4 { grid-template-columns: 1fr; }
+  }
+
+  /* ===== METRIC CARDS ===== */
+  .metric {
+    background: linear-gradient(135deg, var(--card) 0%, var(--card-2) 100%);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .metric::before {
+    content: ""; position: absolute; top: 0; left: 0; width: 2px; height: 32px;
+    background: var(--gold);
+  }
+  .metric-label {
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--text-mut); margin-bottom: 10px; font-weight: 600;
+  }
+  .metric-value {
+    font-family: var(--serif); font-size: 30px; font-weight: 500; color: #fff;
+    line-height: 1.1; margin-bottom: 6px;
+  }
+  .metric-desc { font-size: 12px; color: var(--text-mut); }
+
+  /* ===== PILLAR CARDS ===== */
+  .pillar-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+  .pillar-card:hover {
+    border-color: var(--gold-dim);
+    transform: translateY(-2px);
+    box-shadow: 0 12px 32px rgba(0,0,0,0.3);
+  }
+  .pillar-card::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  }
+  .pillar-card.p1::before { background: linear-gradient(90deg, #e2776b, #efb84a); }
+  .pillar-card.p2::before { background: linear-gradient(90deg, #5dcaa5, #3ba37e); }
+  .pillar-card.p3::before { background: linear-gradient(90deg, var(--gold), var(--gold-bright)); }
+  .pillar-number {
+    font-family: var(--serif); font-size: 56px; font-weight: 400;
+    color: rgba(201,169,97,0.18); line-height: 1; margin-bottom: 4px;
+  }
+  .pillar-name {
+    font-family: var(--serif); font-size: 19px; font-weight: 500;
+    color: #fff; margin-bottom: 8px;
+  }
+  .pillar-allocation {
+    display: inline-block; padding: 3px 10px; border-radius: 12px;
+    background: rgba(201,169,97,0.12); border: 1px solid var(--gold-dim);
+    font-size: 10.5px; letter-spacing: 0.08em; color: var(--gold);
+    text-transform: uppercase; font-weight: 600; margin-bottom: 14px;
+  }
+  .pillar-desc { font-size: 13.5px; color: var(--text-mut); line-height: 1.6; }
+  .pillar-metric {
+    margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--line-strong);
+    font-size: 11.5px; color: var(--text-mut);
+  }
+  .pillar-metric strong { color: var(--gold); font-weight: 600; }
+
+  /* ===== TABLES ===== */
+  .tbl {
+    width: 100%; border-collapse: separate; border-spacing: 0;
+    margin: 12px 0 24px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+    font-size: 12.5px;
+  }
+  .tbl thead th {
+    background: rgba(201,169,97,0.08);
+    color: var(--gold);
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-weight: 600;
+    padding: 14px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--line-strong);
+  }
+  .tbl tbody td {
+    padding: 14px;
+    vertical-align: top;
+    border-bottom: 1px solid var(--line);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  .tbl tbody tr:last-child td { border-bottom: none; }
+  .tbl tbody tr:hover td { background: rgba(255,255,255,0.02); }
+  .tbl td.bold { font-weight: 600; color: #fff; }
+  .tbl td.gold { color: var(--gold); font-weight: 600; }
+  .tbl td.mut { color: var(--text-mut); font-size: 12px; }
+  .tbl td.center { text-align: center; }
+  .tbl small.tag {
+    display: inline-block; padding: 2px 8px; border-radius: 10px;
+    font-size: 10px; letter-spacing: 0.06em; font-weight: 600;
+    background: rgba(255,255,255,0.06); color: var(--text-mut);
+  }
+  .tbl small.tag.gold { background: rgba(201,169,97,0.14); color: var(--gold); }
+  .tbl small.tag.green { background: rgba(93,202,165,0.14); color: var(--ok); }
+  .tbl small.tag.red { background: rgba(226,119,107,0.14); color: var(--bad); }
+  .tbl small.tag.amber { background: rgba(239,184,74,0.14); color: var(--warn); }
+
+  /* ===== CALLOUT ===== */
+  .callout {
+    background: linear-gradient(135deg, rgba(201,169,97,0.10), rgba(201,169,97,0.04));
+    border-left: 3px solid var(--gold);
+    padding: 18px 22px;
+    border-radius: 4px;
+    margin: 18px 0;
+    font-size: 13.5px;
+    color: var(--text);
+  }
+  .callout strong { color: var(--gold-bright); }
+  .callout.warn {
+    background: linear-gradient(135deg, rgba(239,184,74,0.10), rgba(239,184,74,0.04));
+    border-left-color: var(--warn);
+  }
+  .callout.warn strong { color: var(--warn); }
+  .callout.honest {
+    background: linear-gradient(135deg, rgba(226,119,107,0.08), rgba(226,119,107,0.03));
+    border-left-color: var(--bad);
+  }
+  .callout.honest strong { color: var(--bad); }
+
+  /* ===== LIST ===== */
+  .list {
+    list-style: none;
+    padding: 0;
+  }
+  .list li {
+    padding: 10px 0 10px 26px;
+    position: relative;
+    border-bottom: 1px solid var(--line);
+    font-size: 13px;
+  }
+  .list li:last-child { border-bottom: none; }
+  .list li::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 18px;
+    width: 6px;
+    height: 6px;
+    border: 1px solid var(--gold);
+    transform: rotate(45deg);
+  }
+  .list li strong { color: var(--gold-bright); }
+
+  /* ===== SUB-DEPT GRID ===== */
+  .subdept-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .subdept {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 18px 20px;
+    transition: all 0.2s;
+  }
+  .subdept:hover {
+    border-color: var(--gold-dim);
+    background: var(--card-hover);
+  }
+  .subdept-code {
+    font-size: 10px; letter-spacing: 0.18em; color: var(--gold);
+    text-transform: uppercase; font-weight: 600; margin-bottom: 6px;
+  }
+  .subdept-name {
+    font-family: var(--serif); font-size: 15.5px; font-weight: 500;
+    color: #fff; margin-bottom: 8px; line-height: 1.3;
+  }
+  .subdept-desc { font-size: 12.5px; color: var(--text-mut); line-height: 1.55; margin-bottom: 12px; }
+  .subdept-meta {
+    display: flex; gap: 14px; flex-wrap: wrap;
+    padding-top: 10px; border-top: 1px dashed var(--line);
+    font-size: 10.5px; color: var(--text-mut);
+  }
+  .subdept-meta span strong { color: var(--gold); font-weight: 600; }
+
+  /* ===== CONTENT IDEA CARDS ===== */
+  .idea-list {
+    display: grid;
+    gap: 12px;
+  }
+  .idea {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--gold);
+    border-radius: 4px;
+    padding: 14px 18px;
+    transition: all 0.2s;
+    cursor: pointer;
+  }
+  .idea:hover {
+    background: var(--card-hover);
+    border-left-color: var(--gold-bright);
+  }
+  .idea-num {
+    display: inline-block;
+    font-size: 10px; letter-spacing: 0.14em; color: var(--gold);
+    font-weight: 700; text-transform: uppercase; margin-bottom: 4px;
+  }
+  .idea-format {
+    display: inline-block; margin-left: 8px;
+    font-size: 10px; padding: 2px 8px; border-radius: 10px;
+    background: rgba(255,255,255,0.05); color: var(--text-mut);
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .idea-hook {
+    font-size: 13.5px; color: #fff; margin: 6px 0 6px; line-height: 1.45;
+    font-weight: 500;
+  }
+  .idea-insight {
+    font-size: 12px; color: var(--text-mut); line-height: 1.55;
+  }
+  .idea-meta {
+    display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px;
+    padding-top: 10px; border-top: 1px dashed var(--line);
+    font-size: 10.5px; color: var(--text-mut);
+  }
+  .idea-meta strong { color: var(--gold); font-weight: 600; }
+
+  /* ===== FILTER PILLS ===== */
+  .filter-bar {
+    display: flex; gap: 8px; flex-wrap: wrap; margin: 20px 0 24px;
+    padding: 14px 18px; background: var(--card-2);
+    border: 1px solid var(--line); border-radius: 6px;
+  }
+  .filter-label {
+    font-size: 11px; color: var(--text-mut); text-transform: uppercase;
+    letter-spacing: 0.12em; margin-right: 8px; padding-top: 6px; font-weight: 600;
+  }
+  .pill {
+    padding: 6px 14px;
+    font-size: 11.5px;
+    border-radius: 20px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--line);
+    color: var(--text-mut);
+    cursor: pointer;
+    transition: all 0.15s;
+    user-select: none;
+    font-weight: 500;
+  }
+  .pill:hover { color: var(--gold-bright); border-color: var(--gold-dim); }
+  .pill.active {
+    background: rgba(201,169,97,0.14);
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  /* ===== PIPELINE ===== */
+  .pipeline-stat-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  .funnel-step {
+    display: grid;
+    grid-template-columns: 60px 1fr 100px;
+    gap: 16px;
+    padding: 14px 18px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    margin-bottom: 8px;
+    align-items: center;
+  }
+  .funnel-num {
+    font-family: var(--serif); font-size: 28px; font-weight: 500;
+    color: var(--gold); opacity: 0.5;
+  }
+  .funnel-name { font-size: 13.5px; color: #fff; font-weight: 500; }
+  .funnel-meta { font-size: 11.5px; color: var(--text-mut); margin-top: 2px; }
+  .funnel-val {
+    font-family: var(--serif); font-size: 17px; color: var(--gold);
+    text-align: right; font-weight: 500;
+  }
+
+  /* ===== PODCAST SECTION ===== */
+  .pod-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 20px;
+    margin-bottom: 22px;
+  }
+  @media (max-width: 900px) { .pod-grid { grid-template-columns: 1fr; } }
+
+  .ep-card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 16px 18px;
+    margin-bottom: 10px;
+  }
+  .ep-num {
+    display: inline-block; font-size: 10px; letter-spacing: 0.18em;
+    color: var(--gold); font-weight: 700; text-transform: uppercase;
+  }
+  .ep-title {
+    font-family: var(--serif); font-size: 14.5px; color: #fff;
+    margin: 4px 0 6px; font-weight: 500; line-height: 1.35;
+  }
+  .ep-desc { font-size: 12px; color: var(--text-mut); line-height: 1.55; }
+  .ep-meta {
+    margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line);
+    font-size: 10.5px; color: var(--text-mut);
+  }
+  .ep-meta strong { color: var(--gold); }
+
+  /* ===== FOOTER ===== */
+  footer {
+    margin-top: 60px;
+    padding: 28px 40px;
+    border-top: 1px solid var(--line);
+    text-align: center;
+    font-size: 11px;
+    color: var(--text-mut);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* ===== SCROLLBAR ===== */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--navy-2); }
+  ::-webkit-scrollbar-thumb { background: var(--gold-dim); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+
+  /* divider */
+  .div {
+    height: 1px; background: linear-gradient(90deg, transparent, var(--line-strong) 20%, var(--line-strong) 80%, transparent);
+    margin: 40px 0;
+  }
+
+  /* ===== ACTION BUTTONS ===== */
+  .action-btn {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 8px 14px;
+    border-radius: 4px;
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    letter-spacing: 0.02em;
+  }
+  .action-btn:hover {
+    background: rgba(201,169,97,0.10);
+    border-color: var(--gold-dim);
+    color: var(--gold-bright);
+  }
+  .action-btn.primary {
+    background: linear-gradient(135deg, var(--gold), var(--gold-dim));
+    border-color: var(--gold);
+    color: var(--navy);
+    font-weight: 600;
+  }
+  .action-btn.primary:hover {
+    background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+    color: var(--navy);
+  }
+  .action-btn.danger {
+    color: var(--bad);
+    border-color: rgba(226,119,107,0.4);
+  }
+  .action-btn.small {
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+  .action-btn.icon-only {
+    padding: 6px 8px;
+  }
+
+  .section-actions {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+
+  /* ===== MODAL ===== */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 12, 24, 0.75);
+    backdrop-filter: blur(8px);
+    z-index: 1000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: fadeIn 0.2s ease;
+  }
+  .modal-overlay.active { display: flex; }
+
+  .modal {
+    background: linear-gradient(180deg, var(--card) 0%, var(--card-2) 100%);
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    max-width: 520px;
+    width: 100%;
+    max-height: 90vh;
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.5);
+    display: flex;
+    flex-direction: column;
+    animation: slideUp 0.25s ease;
+  }
+  .modal-wide { max-width: 720px; }
+  @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  .modal-head {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(201,169,97,0.04);
+  }
+  .modal-head h3 {
+    font-family: var(--serif);
+    font-size: 19px;
+    font-weight: 500;
+    color: #fff;
+  }
+  .close-btn {
+    background: none;
+    border: none;
+    color: var(--text-mut);
+    font-size: 26px;
+    cursor: pointer;
+    line-height: 1;
+    padding: 0 4px;
+    transition: color 0.15s;
+  }
+  .close-btn:hover { color: var(--gold); }
+
+  .modal-body {
+    padding: 24px;
+    overflow-y: auto;
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 18px;
+    border-top: 1px solid var(--line);
+  }
+
+  /* ===== FORM ===== */
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 14px;
+  }
+  .form-field.full { grid-column: 1 / -1; }
+  .form-field label {
+    display: block;
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-mut);
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+  .form-field input,
+  .form-field textarea,
+  .form-field select {
+    width: 100%;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    transition: border-color 0.15s;
+  }
+  .form-field input:focus,
+  .form-field textarea:focus,
+  .form-field select:focus {
+    outline: none;
+    border-color: var(--gold-dim);
+    background: rgba(0,0,0,0.4);
+  }
+  .form-field textarea {
+    resize: vertical;
+    font-family: var(--sans);
+  }
+  .form-field select {
+    cursor: pointer;
+  }
+  .form-field select option {
+    background: var(--card);
+    color: var(--text);
+  }
+
+  /* ===== TOAST ===== */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    background: linear-gradient(135deg, var(--card-2), var(--navy-soft));
+    border: 1px solid var(--gold-dim);
+    border-left: 3px solid var(--gold);
+    padding: 14px 22px;
+    border-radius: 4px;
+    font-size: 13px;
+    color: var(--text);
+    z-index: 2000;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: all 0.25s ease;
+    pointer-events: none;
+    max-width: 380px;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .toast.error {
+    border-left-color: var(--bad);
+    border-color: rgba(226,119,107,0.5);
+  }
+
+  /* ===== EDITABLE ROWS ===== */
+  .row-actions {
+    display: flex;
+    gap: 6px;
+    opacity: 0.4;
+    transition: opacity 0.15s;
+  }
+  tr:hover .row-actions { opacity: 1; }
+  .row-actions button {
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--text-mut);
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-size: 11px;
+    transition: all 0.15s;
+  }
+  .row-actions button:hover {
+    border-color: var(--gold-dim);
+    color: var(--gold);
+  }
+  .row-actions button.del:hover {
+    border-color: rgba(226,119,107,0.5);
+    color: var(--bad);
+  }
+
+  /* status badges */
+  .stage-discovery { background: rgba(93,202,165,0.14); color: var(--ok); }
+  .stage-qualified { background: rgba(93,202,165,0.2); color: var(--ok); }
+  .stage-proposal { background: rgba(239,184,74,0.14); color: var(--warn); }
+  .stage-negotiation { background: rgba(201,169,97,0.2); color: var(--gold); }
+  .stage-won { background: rgba(93,202,165,0.3); color: #7fdcb5; }
+  .stage-lost { background: rgba(226,119,107,0.14); color: var(--bad); }
+
+  /* Status workflow buttons for content ideas */
+  .status-dropdown {
+    display: inline-block;
+    position: relative;
+  }
+  .status-current {
+    cursor: pointer;
+    padding: 3px 10px;
+    font-size: 10.5px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--line);
+    color: var(--text-mut);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    user-select: none;
+    transition: all 0.15s;
+  }
+  .status-current:hover {
+    border-color: var(--gold-dim);
+    color: var(--gold);
+  }
+  .status-current.idea { }
+  .status-current.brief { background: rgba(239,184,74,0.10); border-color: rgba(239,184,74,0.3); color: var(--warn); }
+  .status-current.drafted { background: rgba(201,169,97,0.10); border-color: rgba(201,169,97,0.3); color: var(--gold); }
+  .status-current.recorded { background: rgba(93,202,165,0.10); border-color: rgba(93,202,165,0.3); color: var(--ok); }
+  .status-current.published { background: rgba(93,202,165,0.2); border-color: rgba(93,202,165,0.5); color: #7fdcb5; }
+
+  /* Weekly review entry list */
+  .review-list {
+    display: grid;
+    gap: 10px;
+  }
+  .review-entry {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--gold);
+    border-radius: 4px;
+    padding: 14px 18px;
+  }
+  .review-entry-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .review-entry-date {
+    font-family: var(--serif);
+    font-size: 14px;
+    color: #fff;
+  }
+  .review-entry-body {
+    font-size: 12.5px;
+    color: var(--text-mut);
+    line-height: 1.55;
+  }
+  .review-entry-body strong {
+    color: var(--gold);
+    display: inline-block;
+    margin-right: 6px;
+  }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-mut);
+    font-size: 13px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 6px;
+    margin: 14px 0;
+  }
+  .empty-state strong {
+    display: block;
+    font-family: var(--serif);
+    font-size: 17px;
+    color: var(--text);
+    margin-bottom: 6px;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="tb-left">
+    <div class="eyebrow">Scaling Strivers</div>
+    <div class="tb-title">COO Operating System</div>
+    <div class="tb-sub">Owner: Abdullah (COO) · 90-day plan to build inbound authority engine → $30K MRR pipeline</div>
+  </div>
+  <div class="tb-right">
+    <div class="tb-stat">
+      <div class="tb-stat-label">Pipeline Target</div>
+      <div class="tb-stat-value">$30K</div>
+    </div>
+    <div class="tb-stat">
+      <div class="tb-stat-label">Timeline</div>
+      <div class="tb-stat-value">90 Days</div>
+    </div>
+    <div class="tb-stat">
+      <div class="tb-stat-label">Live Pipeline</div>
+      <div class="tb-stat-value" id="live-pipeline">$0</div>
+    </div>
+    <div class="tb-stat" style="border-left: 1px solid var(--line); padding-left: 14px;">
+      <button class="action-btn" id="open-data-menu" title="Backup / Restore your data">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Data
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- DATA MENU MODAL -->
+<div class="modal-overlay" id="data-menu">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Backup &amp; Restore</h3>
+      <button class="close-btn" data-close="data-menu">×</button>
+    </div>
+    <div class="modal-body">
+      <p style="color:var(--text-mut);font-size:13px;margin-bottom:18px;">Your data lives in your browser. Export weekly. Email backup to yourself or share with co-founder.</p>
+      <div style="display:grid;gap:10px;">
+        <button class="action-btn primary" id="btn-export">Export All Data (JSON)</button>
+        <button class="action-btn" id="btn-import">Import Data from File</button>
+        <input type="file" id="import-file" accept="application/json" style="display:none;">
+        <button class="action-btn" id="btn-reset-data" style="border-color: rgba(226,119,107,0.4); color: #e2776b;">Reset All Data (careful!)</button>
+      </div>
+      <p style="color:var(--text-mut);font-size:11.5px;margin-top:18px;border-top:1px dashed var(--line);padding-top:14px;">
+        <strong style="color:var(--gold);">Last backup:</strong> <span id="last-backup">Never — export now</span>
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- LEAD MODAL -->
+<div class="modal-overlay" id="lead-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="lead-modal-title">Add New Lead</h3>
+      <button class="close-btn" data-close="lead-modal">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Lead Name</label>
+          <input type="text" id="lead-name" placeholder="Brand or person name">
+        </div>
+        <div class="form-field">
+          <label>Source</label>
+          <input type="text" id="lead-source" placeholder="YT Video #X / LinkedIn post / Lead magnet / Referral">
+        </div>
+        <div class="form-field">
+          <label>Date First Contact</label>
+          <input type="date" id="lead-date">
+        </div>
+        <div class="form-field">
+          <label>Estimated Monthly Retainer ($)</label>
+          <input type="number" id="lead-retainer" placeholder="5000" min="0" step="500">
+        </div>
+        <div class="form-field">
+          <label>Probability to Close in 90 Days (%)</label>
+          <input type="number" id="lead-prob" placeholder="30" min="0" max="100">
+        </div>
+        <div class="form-field">
+          <label>Stage</label>
+          <select id="lead-stage">
+            <option value="discovery">Discovery Booked</option>
+            <option value="qualified">Qualified</option>
+            <option value="proposal">Proposal Sent</option>
+            <option value="negotiation">Negotiation</option>
+            <option value="won">Won</option>
+            <option value="lost">Lost</option>
+          </select>
+        </div>
+        <div class="form-field full">
+          <label>Notes / Next Action</label>
+          <textarea id="lead-notes" rows="3" placeholder="What's the next step? Who owns it? Any context."></textarea>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="action-btn" data-close="lead-modal">Cancel</button>
+        <button class="action-btn primary" id="save-lead">Save Lead</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CLIENT MODAL -->
+<div class="modal-overlay" id="client-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="client-modal-title">Add Client</h3>
+      <button class="close-btn" data-close="client-modal">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Client Name</label>
+          <input type="text" id="client-name">
+        </div>
+        <div class="form-field">
+          <label>Monthly Retainer ($)</label>
+          <input type="number" id="client-mrr" min="0" step="500">
+        </div>
+        <div class="form-field">
+          <label>Onboard Date</label>
+          <input type="date" id="client-onboard">
+        </div>
+        <div class="form-field">
+          <label>Active Growth Stack Layer</label>
+          <select id="client-layer">
+            <option value="L1">L1 · Foundation</option>
+            <option value="L2">L2 · Demand Capture</option>
+            <option value="L3">L3 · Demand Generation</option>
+            <option value="L4">L4 · Defense &amp; Compound</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Status</label>
+          <select id="client-status">
+            <option value="healthy">Healthy</option>
+            <option value="watch">Watch</option>
+            <option value="risk">At Risk</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Last Review Date</label>
+          <input type="date" id="client-review">
+        </div>
+        <div class="form-field full">
+          <label>Next Action</label>
+          <textarea id="client-action" rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="action-btn" data-close="client-modal">Cancel</button>
+        <button class="action-btn primary" id="save-client">Save Client</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- WEEKLY REVIEW MODAL -->
+<div class="modal-overlay" id="review-modal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3>Weekly Review · <span id="review-week-num">Week 1</span></h3>
+      <button class="close-btn" data-close="review-modal">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Week Of (Monday date)</label>
+          <input type="date" id="review-date">
+        </div>
+        <div class="form-field">
+          <label>Best Performing Content This Week</label>
+          <input type="text" id="review-best" placeholder="YT video / LinkedIn post that won">
+        </div>
+        <div class="form-field full">
+          <label>Why It Won (1-2 sentences)</label>
+          <textarea id="review-best-why" rows="2"></textarea>
+        </div>
+        <div class="form-field">
+          <label>Worst Performing</label>
+          <input type="text" id="review-worst" placeholder="What underperformed">
+        </div>
+        <div class="form-field full">
+          <label>Why It Lost</label>
+          <textarea id="review-worst-why" rows="2"></textarea>
+        </div>
+        <div class="form-field full">
+          <label>Topic Vein to Double Down On</label>
+          <textarea id="review-double" rows="2"></textarea>
+        </div>
+        <div class="form-field full">
+          <label>Adjustment to Next Week's Plan</label>
+          <textarea id="review-adjust" rows="3"></textarea>
+        </div>
+        <div class="form-field full">
+          <label>Pipeline Movement This Week</label>
+          <textarea id="review-pipeline" rows="2" placeholder="New leads added, stage advances, lost deals"></textarea>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="action-btn" data-close="review-modal">Cancel</button>
+        <button class="action-btn primary" id="save-review">Save Review</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- LINKEDIN IDEA MODAL -->
+<div class="modal-overlay" id="li-modal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3 id="li-modal-title">Add LinkedIn Idea</h3>
+      <button class="close-btn" data-close="li-modal">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field full">
+          <label>Hook (the opening line — what stops the scroll)</label>
+          <textarea id="li-hook" rows="2" placeholder="e.g., ACOS is the most overrated metric in Amazon advertising."></textarea>
+        </div>
+        <div class="form-field full">
+          <label>Core Insight / Argument (what the post actually teaches)</label>
+          <textarea id="li-insight" rows="3"></textarea>
+        </div>
+        <div class="form-field">
+          <label>Category</label>
+          <select id="li-cat">
+            <option value="opinion">Short Opinion</option>
+            <option value="longform">Long-Form Deep Dive</option>
+            <option value="carousel">Carousel</option>
+            <option value="leadmag">Lead Magnet Promo</option>
+            <option value="rebuttal">Rebuttal / Comment-Driven</option>
+            <option value="operator">Operator Note</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Format Label</label>
+          <input type="text" id="li-format" placeholder="Short opinion / Long-form / Carousel">
+        </div>
+        <div class="form-field">
+          <label>Source / Tied To</label>
+          <input type="text" id="li-src" placeholder="e.g., YT Video #3 / R&D 2.2 / Daily ops">
+        </div>
+        <div class="form-field">
+          <label>Length Target</label>
+          <input type="text" id="li-len" placeholder="800-1200 char / 8 slides">
+        </div>
+        <div class="form-field">
+          <label>Status</label>
+          <select id="li-status">
+            <option value="idea">Idea</option>
+            <option value="brief">Brief</option>
+            <option value="drafted">Drafted</option>
+            <option value="recorded">Recorded</option>
+            <option value="published">Published</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="action-btn danger" id="delete-li" style="margin-right:auto;display:none;">Delete</button>
+        <button class="action-btn" data-close="li-modal">Cancel</button>
+        <button class="action-btn primary" id="save-li">Save Idea</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- YOUTUBE IDEA MODAL -->
+<div class="modal-overlay" id="yt-modal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3 id="yt-modal-title">Add YouTube Idea</h3>
+      <button class="close-btn" data-close="yt-modal">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field full">
+          <label>Working Title</label>
+          <textarea id="yt-title" rows="2" placeholder="e.g., The Dangerous Truth About Broad Match Ads"></textarea>
+        </div>
+        <div class="form-field full">
+          <label>Hook / Core Angle</label>
+          <textarea id="yt-hook" rows="3"></textarea>
+        </div>
+        <div class="form-field">
+          <label>Category</label>
+          <select id="yt-cat">
+            <option value="ppc">Tactical PPC</option>
+            <option value="listing">Listing &amp; Catalog</option>
+            <option value="framework">Framework / Strong Take</option>
+            <option value="case">Case Study</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Inspired By (which competitor pattern)</label>
+          <input type="text" id="yt-src" placeholder="e.g., Junglr tactical / Brandon Young case study">
+        </div>
+        <div class="form-field">
+          <label>Composite Brand</label>
+          <input type="text" id="yt-composite" placeholder="Northridge / Hexley / Vela / Multiple">
+        </div>
+        <div class="form-field">
+          <label>Status</label>
+          <select id="yt-status">
+            <option value="idea">Idea</option>
+            <option value="brief">Brief</option>
+            <option value="drafted">Drafted</option>
+            <option value="recorded">Recorded</option>
+            <option value="published">Published</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="action-btn danger" id="delete-yt" style="margin-right:auto;display:none;">Delete</button>
+        <button class="action-btn" data-close="yt-modal">Cancel</button>
+        <button class="action-btn primary" id="save-yt">Save Idea</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EXPERIMENT MODAL -->
+<div class="modal-overlay" id="exp-modal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3 id="exp-modal-title">Add Experiment</h3>
+      <button class="close-btn" data-close="exp-modal">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field full">
+          <label>Experiment Name</label>
+          <input type="text" id="exp-name" placeholder="e.g., AI-assisted search term analysis workflow">
+        </div>
+        <div class="form-field">
+          <label>Sub-Department</label>
+          <select id="exp-subdept">
+            <option value="2.1">2.1 · Amazon Ops R&amp;D</option>
+            <option value="2.2">2.2 · AI for Ecom</option>
+            <option value="2.3">2.3 · Claude Code</option>
+            <option value="2.4">2.4 · Content &amp; SOPs</option>
+            <option value="2.5">2.5 · SOPs &amp; Processes</option>
+            <option value="2.6">2.6 · Lead Magnets</option>
+            <option value="2.7">2.7 · MicroSaaS</option>
+            <option value="2.8">2.8 · Intelligence</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label>Decision Status</label>
+          <select id="exp-decision">
+            <option value="testing">Testing</option>
+            <option value="iterate">Iterating</option>
+            <option value="kill">Killed</option>
+            <option value="scale">Scaling</option>
+          </select>
+        </div>
+        <div class="form-field full">
+          <label>Hypothesis</label>
+          <textarea id="exp-hypothesis" rows="2" placeholder="What you believe will be true if this works"></textarea>
+        </div>
+        <div class="form-field full">
+          <label>Test Method</label>
+          <textarea id="exp-test" rows="2" placeholder="How you'll prove or disprove it"></textarea>
+        </div>
+        <div class="form-field full">
+          <label>Result (fill in once test completes)</label>
+          <textarea id="exp-result" rows="2" placeholder="What actually happened"></textarea>
+        </div>
+        <div class="form-field full">
+          <label>Content Output (videos, posts, lead magnets this produces)</label>
+          <textarea id="exp-content" rows="2"></textarea>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="action-btn danger" id="delete-exp" style="margin-right:auto;display:none;">Delete</button>
+        <button class="action-btn" data-close="exp-modal">Cancel</button>
+        <button class="action-btn primary" id="save-exp">Save Experiment</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LEAD MAGNET MODAL -->
+<div class="modal-overlay" id="lm-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="lm-modal-title">Add Lead Magnet</h3>
+      <button class="close-btn" data-close="lm-modal">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field full">
+          <label>Lead Magnet Name</label>
+          <input type="text" id="lm-name" placeholder="e.g., The 7-Point Amazon Listing Audit">
+        </div>
+        <div class="form-field">
+          <label>Target Date</label>
+          <input type="text" id="lm-target" placeholder="Day 30 / Day 45 / [date]">
+        </div>
+        <div class="form-field">
+          <label>Format</label>
+          <input type="text" id="lm-format" placeholder="PDF / Google Sheets / Notion template">
+        </div>
+        <div class="form-field full">
+          <label>Promoted On</label>
+          <input type="text" id="lm-promo" placeholder="YT Video #9, LinkedIn posts">
+        </div>
+        <div class="form-field">
+          <label>Email Capture Target</label>
+          <input type="text" id="lm-target-emails" placeholder="150-300 captures">
+        </div>
+        <div class="form-field">
+          <label>Status</label>
+          <select id="lm-status">
+            <option value="planned">Planned</option>
+            <option value="building">Building</option>
+            <option value="live">Live</option>
+            <option value="retired">Retired</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="action-btn danger" id="delete-lm" style="margin-right:auto;display:none;">Delete</button>
+        <button class="action-btn" data-close="lm-modal">Cancel</button>
+        <button class="action-btn primary" id="save-lm">Save Lead Magnet</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PODCAST EPISODE MODAL -->
+<div class="modal-overlay" id="ep-modal">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h3 id="ep-modal-title">Add Podcast Episode</h3>
+      <button class="close-btn" data-close="ep-modal">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-field">
+          <label>Episode Number</label>
+          <input type="number" id="ep-num" placeholder="13" min="1">
+        </div>
+        <div class="form-field">
+          <label>Target Week</label>
+          <input type="text" id="ep-week" placeholder="Week 14 / TBD">
+        </div>
+        <div class="form-field full">
+          <label>Title</label>
+          <textarea id="ep-title-field" rows="2"></textarea>
+        </div>
+        <div class="form-field full">
+          <label>Description / Topic</label>
+          <textarea id="ep-desc-field" rows="3"></textarea>
+        </div>
+        <div class="form-field">
+          <label>Theme</label>
+          <input type="text" id="ep-theme" placeholder="Strong-take debate / Industry POV / Operator candor">
+        </div>
+        <div class="form-field">
+          <label>Clip Output Target</label>
+          <input type="text" id="ep-clips" placeholder="3-4 clips">
+        </div>
+        <div class="form-field">
+          <label>Status</label>
+          <select id="ep-status">
+            <option value="planned">Planned</option>
+            <option value="prepped">Prepped</option>
+            <option value="recorded">Recorded</option>
+            <option value="published">Published</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="action-btn danger" id="delete-ep" style="margin-right:auto;display:none;">Delete</button>
+        <button class="action-btn" data-close="ep-modal">Cancel</button>
+        <button class="action-btn primary" id="save-ep">Save Episode</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<nav class="tabs">
+  <div class="tab active" data-view="dashboard">Dashboard</div>
+  <div class="tab" data-view="p1">Client Success</div>
+  <div class="tab" data-view="p2">R&amp;D</div>
+  <div class="tab" data-view="content">Content System</div>
+  <div class="tab" data-view="linkedin">LinkedIn Bank</div>
+  <div class="tab" data-view="youtube">YouTube Bank</div>
+  <div class="tab" data-view="podcast">Podcast</div>
+  <div class="tab" data-view="pipeline">Pipeline Tracker</div>
+</nav>
+
+<main>
+
+  <!-- ============================ DASHBOARD ============================ -->
+  <section class="view active" id="dashboard">
+    <h1 class="view-title">Operating System Dashboard</h1>
+    <p class="view-sub">Read every Monday before opening other tabs. This page is the strategic frame — what you're building, why, and what success honestly looks like at Day 90.</p>
+
+    <div class="callout honest">
+      <strong>Pipeline ≠ closed MRR.</strong> The $30K target is <em>qualified pipeline value</em> (conversations × probability × estimated retainer). Closes follow over months 3–6 from content shipped in months 1–3. If you'd hoped for $30K closed MRR by Day 90 from cold inbound alone — that's not what disciplined content produces. Pipeline is what content produces. Pipeline is the honest metric.
+    </div>
+
+    <h2 class="section-title"><span class="num">01</span> The Three Pillars</h2>
+    <div class="card-row row-3">
+      <div class="pillar-card p1" data-tab="p1">
+        <div class="pillar-number">01</div>
+        <div class="pillar-name">Client Success Operations</div>
+        <span class="pillar-allocation">20–25% of week</span>
+        <div class="pillar-desc">Defensive pillar. Protect the MRR floor. Retention compounds, churn destroys. Every client win is also a future content artifact.</div>
+        <div class="pillar-metric">Key metric · <strong>Retention rate + client outcome scorecards</strong></div>
+      </div>
+      <div class="pillar-card p2" data-tab="p2">
+        <div class="pillar-number">02</div>
+        <div class="pillar-name">Research &amp; Development</div>
+        <span class="pillar-allocation">25–30% of week</span>
+        <div class="pillar-desc">The hidden authority engine. Every experiment, AI workflow, SOP, lead magnet is also a content artifact. R&amp;D output feeds the content system, not the other way around.</div>
+        <div class="pillar-metric">Key metric · <strong>Experiments shipped, SOPs documented, lead magnets live</strong></div>
+      </div>
+      <div class="pillar-card p3" data-tab="content">
+        <div class="pillar-number">03</div>
+        <div class="pillar-name">Content System</div>
+        <span class="pillar-allocation">45–55% of week</span>
+        <div class="pillar-desc">Primary inbound lever. YouTube primary (humanized educational), LinkedIn deep authority. Podcast as the relationship engine that lets tutorials punch above weight.</div>
+        <div class="pillar-metric">Key metric · <strong>Pipeline conversations generated from content</strong></div>
+      </div>
+    </div>
+
+    <h2 class="section-title"><span class="num">02</span> Pipeline Math — What $30K Pipeline Actually Means</h2>
+    <div class="card-row row-4">
+      <div class="metric">
+        <div class="metric-label">YT Subscribers</div>
+        <div class="metric-value">1.2K–3K</div>
+        <div class="metric-desc">90-day target range</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Email Captures</div>
+        <div class="metric-value">500–1,500</div>
+        <div class="metric-desc">From 4 lead magnets</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Qualified Calls</div>
+        <div class="metric-value">8–20</div>
+        <div class="metric-desc">Discovery booked</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Pipeline Value</div>
+        <div class="metric-value">$30K+</div>
+        <div class="metric-desc">Calls × probability × retainer</div>
+      </div>
+    </div>
+
+    <div class="callout">
+      <strong>The honest pipeline equation.</strong> 8–20 qualified calls × 50–60% qualify-to-proposal × $3–8K typical Amazon agency retainer = $15K–$80K pipeline range. Target is middle of range — achievable with disciplined execution, not guaranteed. Closes within 90 days: 2–4. Closes within 180 days: more, as content compounds.
+    </div>
+
+    <h2 class="section-title"><span class="num">03</span> Weekly Operating Cadence</h2>
+    <table class="tbl">
+      <thead>
+        <tr><th style="width: 90px">Day</th><th style="width: 130px">Block</th><th>Activity</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="bold">Monday</td><td class="mut">9:00–10:30am</td><td>Weekly Review — pull YouTube analytics, LinkedIn engagement, pipeline updates. Diagnose. Plan week.</td></tr>
+        <tr><td class="bold">Monday</td><td class="mut">10:30am–1pm</td><td>Content Week Prep — finalize Tue + Fri YT topics, week's LinkedIn posts, podcast topic.</td></tr>
+        <tr><td class="bold">Tuesday</td><td class="mut">Morning</td><td>YouTube tactical video recording + edit handoff. Post pinned comment after publish.</td></tr>
+        <tr><td class="bold">Tuesday</td><td class="mut">Afternoon</td><td>Client Success block — review accounts, address escalations, weekly comms.</td></tr>
+        <tr><td class="bold">Wednesday</td><td class="mut">Morning</td><td>Podcast recording with co-founder. Identify 3–5 best moments for clipping.</td></tr>
+        <tr><td class="bold">Wednesday</td><td class="mut">Afternoon</td><td>R&amp;D block — experiments, AI workflows, SOP documentation.</td></tr>
+        <tr><td class="bold">Thursday</td><td class="mut">Morning</td><td>YouTube authority video recording + edit handoff. LinkedIn post #3.</td></tr>
+        <tr><td class="bold">Thursday</td><td class="mut">Afternoon</td><td>Client Success — strategic calls, deeper account work, escalations.</td></tr>
+        <tr><td class="bold">Friday</td><td class="mut">Morning</td><td>YouTube authority video publishes. LinkedIn post #4. Comment engagement (first 48hr critical).</td></tr>
+        <tr><td class="bold">Friday</td><td class="mut">Afternoon</td><td>R&amp;D documentation — write up week's learnings, ship one SOP or framework artifact.</td></tr>
+        <tr><td class="bold">Weekend</td><td class="mut">Optional</td><td>Content batch — script next week's videos, draft LinkedIn posts. NOT mandatory.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 class="section-title"><span class="num">04</span> Quick Actions</h2>
+    <div class="card-row row-3">
+      <div class="card" style="cursor:pointer;" id="qa-add-lead">
+        <h3 class="sub-title" style="margin-top:0;">+ Add New Lead</h3>
+        <p style="font-size:13px;color:var(--text-mut);">Log a new pipeline conversation. Goes straight into the live tracker.</p>
+      </div>
+      <div class="card" style="cursor:pointer;" id="qa-add-client">
+        <h3 class="sub-title" style="margin-top:0;">+ Add Client</h3>
+        <p style="font-size:13px;color:var(--text-mut);">New client onboarded. Track MRR contribution and status.</p>
+      </div>
+      <div class="card" style="cursor:pointer;" id="qa-add-review">
+        <h3 class="sub-title" style="margin-top:0;">+ Monday Review</h3>
+        <p style="font-size:13px;color:var(--text-mut);">Log this week's review. 90-min ritual every Monday.</p>
+      </div>
+    </div>
+
+    <h2 class="section-title"><span class="num">05</span> Recent Weekly Reviews</h2>
+    <div class="review-list" id="review-list">
+      <!-- Rendered by JS -->
+    </div>
+
+    <h2 class="section-title"><span class="num">06</span> What This System Is NOT</h2>
+    <div class="card-row row-2">
+      <div class="card">
+        <h3 class="sub-title">Not a revenue forecasting tool</h3>
+        <p style="font-size:13px;color:var(--text-mut);">A spreadsheet with 200 content ideas in it doesn't move MRR. What moves MRR is closed clients from real sales conversations. This system produces the inputs (authority, attention, conversations). The offer + sales conversation converts them.</p>
+      </div>
+      <div class="card">
+        <h3 class="sub-title">Not a substitute for outbound</h3>
+        <p style="font-size:13px;color:var(--text-mut);">Inbound at 90 days is realistic but slow. If hitting $30K pipeline is mission-critical, outbound + network activation are still the faster levers — explicitly out of scope here per your instruction, but worth flagging.</p>
+      </div>
+      <div class="card">
+        <h3 class="sub-title">Not a guarantee that volume = pipeline</h3>
+        <p style="font-size:13px;color:var(--text-mut);">Output count is not the metric. Quality of content + offer clarity drives conversion. 12 mediocre videos produce less pipeline than 6 sharp ones. Iterate on what works, kill what doesn't.</p>
+      </div>
+      <div class="card">
+        <h3 class="sub-title">Not static</h3>
+        <p style="font-size:13px;color:var(--text-mut);">The plan you ship at Week 8 should differ materially from the plan you start with. Most of this artifact is a hypothesis to test. Rewrite the outline plans at Day 30 based on what overperformed.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ PILLAR 1 ============================ -->
+  <section class="view" id="p1">
+    <h1 class="view-title">Pillar 1 · Client Success Operations</h1>
+    <p class="view-sub">Strategic role: protect the MRR floor. Retention is harder than acquisition. Every client win is also a future content artifact — capture them as they happen.</p>
+
+    <h2 class="section-title"><span class="num">P1.1</span> Sub-Departments</h2>
+    <div class="subdept-grid">
+      <div class="subdept">
+        <div class="subdept-code">1.1 · Account Performance</div>
+        <div class="subdept-name">Account Performance Management</div>
+        <div class="subdept-desc">Weekly PPC, listing, and catalog performance reviews per client. Identify wins to publicize, issues to fix early.</div>
+        <div class="subdept-meta">
+          <span>Owner · <strong>Abdullah (with Rehan)</strong></span>
+          <span>Cadence · <strong>Mon PM</strong></span>
+        </div>
+      </div>
+      <div class="subdept">
+        <div class="subdept-code">1.2 · Communications</div>
+        <div class="subdept-name">Client Communication &amp; Reporting</div>
+        <div class="subdept-desc">Monthly reports, weekly check-ins, escalation handling. Communication drives retention more than ACOS reduction does.</div>
+        <div class="subdept-meta">
+          <span>Owner · <strong>Abdullah primary</strong></span>
+          <span>Cadence · <strong>Ongoing</strong></span>
+        </div>
+      </div>
+      <div class="subdept">
+        <div class="subdept-code">1.3 · Strategic Review</div>
+        <div class="subdept-name">Strategic Reviews &amp; Roadmapping</div>
+        <div class="subdept-desc">Quarterly strategic reviews per client. Where they sit on the Growth Stack. Next 90-day roadmap, signed off.</div>
+        <div class="subdept-meta">
+          <span>Owner · <strong>Abdullah (with Rehan)</strong></span>
+          <span>Cadence · <strong>Quarterly</strong></span>
+        </div>
+      </div>
+      <div class="subdept">
+        <div class="subdept-code">1.4 · Onboarding</div>
+        <div class="subdept-name">Client Onboarding</div>
+        <div class="subdept-desc">Structured 30-day onboarding. Foundation audit, initial roadmap, comms cadence locked. SOP-driven, repeatable.</div>
+        <div class="subdept-meta">
+          <span>Owner · <strong>Abdullah owns</strong></span>
+          <span>Cadence · <strong>On new client</strong></span>
+        </div>
+      </div>
+      <div class="subdept">
+        <div class="subdept-code">1.5 · Retention</div>
+        <div class="subdept-name">Retention &amp; Escalation Protocol</div>
+        <div class="subdept-desc">Early warning system for churn risk. Escalation protocol when client signals dissatisfaction. Catch it early or lose them.</div>
+        <div class="subdept-meta">
+          <span>Owner · <strong>Abdullah</strong></span>
+          <span>Cadence · <strong>Continuous</strong></span>
+        </div>
+      </div>
+      <div class="subdept">
+        <div class="subdept-code">1.6 · Wins Capture</div>
+        <div class="subdept-name">Performance Reporting &amp; Wins Capture</div>
+        <div class="subdept-desc">Document client wins as they happen — used for case studies, testimonials, composite content. Wins fuel authority.</div>
+        <div class="subdept-meta">
+          <span>Owner · <strong>Abdullah + delivery</strong></span>
+          <span>Cadence · <strong>Continuous</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="section-title"><span class="num">P1.2</span> Weekly Client Success Rhythm</h2>
+    <table class="tbl">
+      <thead>
+        <tr><th style="width: 130px">Day / Block</th><th>Activity</th><th style="width: 90px">Time</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="bold">Monday PM</td><td>Account performance scan — all clients</td><td class="gold">90 min</td><td class="mut">Pull PPC + organic data, flag anomalies, list issues for the week</td></tr>
+        <tr><td class="bold">Tuesday PM</td><td>Client comms block</td><td class="gold">2 hr</td><td class="mut">Respond to all messages, run scheduled check-ins</td></tr>
+        <tr><td class="bold">Wednesday</td><td>R&amp;D block — no client work unless urgent</td><td class="mut">—</td><td class="mut">Protected R&amp;D time</td></tr>
+        <tr><td class="bold">Thursday PM</td><td>Strategic calls + deeper account work</td><td class="gold">2–3 hr</td><td class="mut">Heavier conversations slot here</td></tr>
+        <tr><td class="bold">Friday</td><td>Content/R&amp;D — no client work unless urgent</td><td class="mut">—</td><td class="mut">Protected content time</td></tr>
+        <tr><td class="bold">Daily</td><td>Email + Slack triage</td><td class="gold">20–30 min</td><td class="mut">Don't let messages compound. Triage early.</td></tr>
+      </tbody>
+    </table>
+
+    <h2 class="section-title"><span class="num">P1.3</span> Client Portfolio Tracker</h2>
+    <p style="color:var(--text-mut);font-size:13px;margin-bottom:14px;">Live tracker. Add each client. Update status during Monday performance scan.</p>
+    <div class="section-actions">
+      <button class="action-btn primary" id="add-client-btn">+ Add Client</button>
+      <button class="action-btn" id="export-clients-btn">Export Clients CSV</button>
+    </div>
+    <table class="tbl">
+      <thead>
+        <tr><th>Client</th><th>MRR</th><th>Onboard</th><th>Active Layer</th><th>Status</th><th>Last Review</th><th>Next Action</th><th></th></tr>
+      </thead>
+      <tbody id="client-rows">
+        <!-- Rendered by JS -->
+      </tbody>
+      <tfoot>
+        <tr style="background: rgba(201,169,97,0.06);">
+          <td colspan="1" class="bold" style="font-family:var(--serif);">TOTAL MRR</td>
+          <td class="gold bold" id="client-mrr-total" style="font-family:var(--serif);">$0</td>
+          <td colspan="6" class="mut">Defensive floor — every $ here is a $ less you need from new pipeline.</td>
+        </tr>
+      </tfoot>
+    </table>
+  </section>
+
+  <!-- ============================ PILLAR 2 ============================ -->
+  <section class="view" id="p2">
+    <h1 class="view-title">Pillar 2 · Research &amp; Development</h1>
+    <p class="view-sub">Build artifacts that produce operational leverage AND fuel inbound authority content. Every experiment is a future video. Every SOP is a future lead magnet. R&amp;D is the hidden authority engine.</p>
+
+    <h2 class="section-title"><span class="num">P2.1</span> Sub-Departments — Eight Functional Areas</h2>
+    <div class="subdept-grid">
+      <div class="subdept">
+        <div class="subdept-code">2.1 · Amazon Ops R&amp;D</div>
+        <div class="subdept-name">Amazon Operations Research</div>
+        <div class="subdept-desc">Testing new tactics, ad structures, AMC queries, DSP audiences, listing approaches on internal sandbox or willing client. Output: documented findings.</div>
+        <div class="subdept-meta">
+          <span>Metric · <strong>Experiments/mo</strong></span>
+          <span>Owner · <strong>Abdullah</strong></span>
+        </div>
+      </div>
+      <div class="subdept">
+        <div class="subdept-code">2.2 · AI for Ecom</div>
+        <div class="subdept-name">AI Workflows for Ecommerce Ops</div>
+        <div class="subdept-desc">Building AI workflows for repeatable agency tasks: listing optimization, search term analysis, competitor research, copy generation.</div>
+        <div class="subdept-meta">
+          <span>Metric · <strong>Workflows deployed</strong></span>
+          <span>Owner · <strong>Abdullah</strong></span>
+        </div>
+      </div>
+      <div class="subdept">
+        <div class="subdept-code">2.3 · Claude Code</div>
+        <div class="subdept-name">Claude Code for Agency Systems</div>
+        <div class="subdept-desc">Building internal tools — data pulls, dashboards, automations connecting Seller Central, ads APIs, reporting. Replaces SaaS subscriptions.</div>
+        <div class="subdept-meta">
+          <span>Metric · <strong>Tools shipped</strong></span>
+          <span>Owner · <strong>Abdullah</strong></span>
+        </div>
+      </div>
+      <div class="subdept">
+        <div class="subdept-code">2.4 · Content &amp; SOPs</div>
+        <div class="subdept-name">Claude for Content &amp; SOPs</div>
+        <div class="subdept-desc">Using Claude for content production assistance, SOP drafting, knowledge base building, client comms templates. Force multiplier.</div>
+        <div class="subdept-meta">
+          <span>Metric · <strong>SOPs documented</strong></span>
+          <span>Owner · <strong>Abdullah</strong></span>
+        </div>
+      </div>
+      <div class="subdept">
+        <div class="subdept-code">2.5 · SOPs &amp; Processes</div>
+        <div class="subdept-name">SOPs &amp; Process Documentation</div>
+        <div class="subdept-desc">Every recurring process gets documented. Onboarding, monthly reporting, campaign launch, AMC setup, DSP qualification, listing audit.</div>
+        <div class="subdept-meta">
+          <span>Metric · <strong>SOPs (cumulative)</strong></span>
+          <span>Owner · <strong>Abdullah + delivery</strong></span>
+        </div>
+      </div>
+      <div class="subdept">
+        <div class="subdept-code">2.6 · Lead Magnets</div>
+        <div class="subdept-name">Lead Magnet Production</div>
+        <div class="subdept-desc">Genuinely useful free resources gated behind email. Each is also a content artifact and an authority proof point. Target 3–4 in 90 days.</div>
+        <div class="subdept-meta">
+          <span>Metric · <strong>Email captures</strong></span>
+          <span>Owner · <strong>Abdullah</strong></span>
+        </div>
+      </div>
+      <div class="subdept">
+        <div class="subdept-code">2.7 · MicroSaaS</div>
+        <div class="subdept-name">MicroSaaS Exploration</div>
+        <div class="subdept-desc">Small tools solving specific Amazon seller problems. Validates ideas, generates authority, optional revenue path. Time-boxed.</div>
+        <div class="subdept-meta">
+          <span>Metric · <strong>Tools shipped</strong></span>
+          <span>Owner · <strong>Abdullah</strong></span>
+        </div>
+      </div>
+      <div class="subdept">
+        <div class="subdept-code">2.8 · Intelligence</div>
+        <div class="subdept-name">Industry &amp; Competitor Intelligence</div>
+        <div class="subdept-desc">Tracking Brandon Young, Mina Elias, Junglr, MAG, adjacent creators. Feeds the content ideation pipeline (Source B + C).</div>
+        <div class="subdept-meta">
+          <span>Metric · <strong>Insights → ideas</strong></span>
+          <span>Owner · <strong>Abdullah</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <h2 class="section-title"><span class="num">P2.2</span> Experiment Tracker</h2>
+    <p style="color:var(--text-mut);font-size:13px;margin-bottom:14px;">Hypothesis → test → result → decision. Seeded with 6 examples — add your own as you launch them.</p>
+    <div class="section-actions">
+      <button class="action-btn primary" id="add-experiment-btn">+ Add Experiment</button>
+    </div>
+    <table class="tbl">
+      <thead>
+        <tr><th>Experiment</th><th>Sub-Dept</th><th>Hypothesis</th><th>Test Method</th><th>Content Output</th><th></th></tr>
+      </thead>
+      <tbody id="experiment-rows">
+        <!-- Rendered by JS -->
+      </tbody>
+    </table>
+
+    <h2 class="section-title"><span class="num">P2.3</span> Lead Magnet Roadmap</h2>
+    <p style="color:var(--text-mut);font-size:13px;margin-bottom:14px;">Sequenced lead magnets. Each ties to a specific YouTube video for distribution.</p>
+    <div class="section-actions">
+      <button class="action-btn primary" id="add-leadmag-btn">+ Add Lead Magnet</button>
+    </div>
+    <table class="tbl">
+      <thead>
+        <tr><th>Lead Magnet</th><th>Target Date</th><th>Format</th><th>Promoted On</th><th>Email Target</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody id="leadmag-rows">
+        <!-- Rendered by JS -->
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ============================ CONTENT SYSTEM ============================ -->
+  <section class="view" id="content">
+    <h1 class="view-title">Pillar 3 · Content System Engine</h1>
+    <p class="view-sub">Ideation → production → publish → repurpose → measure. The operating system that feeds LinkedIn, YouTube, and the podcast.</p>
+
+    <h2 class="section-title"><span class="num">C.1</span> Six Ideation Sources</h2>
+    <p style="color:var(--text-mut);font-size:13px;margin-bottom:14px;">Ideas don't come from staring at a blank doc. They come from disciplined capture across these six surfaces. Weekly rhythm matters more than any single source.</p>
+
+    <div class="card-row row-2">
+      <div class="card">
+        <h3 class="sub-title">A · R&amp;D Output</h3>
+        <p style="font-size:13px;color:var(--text-mut);">Every experiment, SOP, AI workflow, audit becomes content. The most powerful source — produces unique insights no competitor has.</p>
+        <p style="font-size:11px;color:var(--gold);margin-top:10px;letter-spacing:0.08em;text-transform:uppercase;">Cadence · Friday R&amp;D wrap-up</p>
+      </div>
+      <div class="card">
+        <h3 class="sub-title">B · LinkedIn Creator Research</h3>
+        <p style="font-size:13px;color:var(--text-mut);">Track 8–10 LinkedIn creators in Amazon + adjacent space. What topics are getting engagement. Pattern-match, then differentiate.</p>
+        <p style="font-size:11px;color:var(--gold);margin-top:10px;letter-spacing:0.08em;text-transform:uppercase;">Cadence · Monday AM, 15 min</p>
+      </div>
+      <div class="card">
+        <h3 class="sub-title">C · YouTube Competitor Research</h3>
+        <p style="font-size:13px;color:var(--text-mut);">Junglr, Brandon Young, Mina Elias, My Amazon Guy, Adam Heist. Last 2 weeks of uploads. Their angle, what they missed, your differentiator.</p>
+        <p style="font-size:11px;color:var(--gold);margin-top:10px;letter-spacing:0.08em;text-transform:uppercase;">Cadence · Monday AM, 15 min</p>
+      </div>
+      <div class="card">
+        <h3 class="sub-title">D · Daily Ops Insights</h3>
+        <p style="font-size:13px;color:var(--text-mut);">Client questions repeated 3x, market shifts noticed, debates with co-founder, things you wish you'd known earlier. Capture within 2 minutes of the thought.</p>
+        <p style="font-size:11px;color:var(--gold);margin-top:10px;letter-spacing:0.08em;text-transform:uppercase;">Cadence · Continuous</p>
+      </div>
+      <div class="card">
+        <h3 class="sub-title">E · Comment &amp; DM Mining</h3>
+        <p style="font-size:13px;color:var(--text-mut);">YouTube comments, LinkedIn DMs, podcast questions. Audience tells you what to make next. Recurring questions become content.</p>
+        <p style="font-size:11px;color:var(--gold);margin-top:10px;letter-spacing:0.08em;text-transform:uppercase;">Cadence · Weekly review</p>
+      </div>
+      <div class="card">
+        <h3 class="sub-title">F · Search Query Analysis</h3>
+        <p style="font-size:13px;color:var(--text-mut);">TubeBuddy / VidIQ / Helium 10 trending queries. What are sellers actively searching that you have answers to? Phase 1 backlog refresh.</p>
+        <p style="font-size:11px;color:var(--gold);margin-top:10px;letter-spacing:0.08em;text-transform:uppercase;">Cadence · Monthly</p>
+      </div>
+    </div>
+
+    <h2 class="section-title"><span class="num">C.2</span> Weekly Production Rhythm</h2>
+    <table class="tbl">
+      <thead>
+        <tr><th style="width: 140px">Day</th><th>Activity</th><th style="width: 90px">Time</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="bold">Monday AM</td><td>Ideation review — scan sources, capture raw ideas, sort previous week's inbox</td><td class="gold">60 min</td></tr>
+        <tr><td class="bold">Monday AM</td><td>Week plan locked — 2 YT topics, podcast topic, 4–5 LinkedIn angles</td><td class="gold">30 min</td></tr>
+        <tr><td class="bold">Tuesday</td><td>YT video record + edit handoff. LinkedIn post #1.</td><td class="gold">4–5 hr</td></tr>
+        <tr><td class="bold">Wednesday</td><td>Podcast record with co-founder. LinkedIn post #2.</td><td class="gold">2–3 hr</td></tr>
+        <tr><td class="bold">Thursday</td><td>YT authority video record + edit handoff. LinkedIn post #3.</td><td class="gold">4–5 hr</td></tr>
+        <tr><td class="bold">Friday</td><td>YT publish + comment engagement (first 48hr). LinkedIn post #4.</td><td class="gold">3–4 hr</td></tr>
+        <tr><td class="bold">Sat (optional)</td><td>Repurposing batch — clip podcast, draft next week's LinkedIn.</td><td class="gold">2–3 hr</td></tr>
+        <tr><td class="bold">Sun (optional)</td><td>Scripts next week's YT videos from decided topics.</td><td class="gold">2–3 hr</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout">
+      <strong>The voice split — locked in.</strong> LinkedIn = deep authority, practitioner-to-practitioner, longer-form, framework-anchored. YouTube = humanized, educational, accessible, problem-solution hooks. Podcast = relationship engine, opinions, debates with co-founder. Each platform reinforces the others — don't make them feel identical.
+    </div>
+  </section>
+
+  <!-- ============================ LINKEDIN BANK ============================ -->
+  <section class="view" id="linkedin">
+    <h1 class="view-title">LinkedIn Content Bank · 40 Ideas</h1>
+    <p class="view-sub">Deep authority voice. Practitioner-to-practitioner. Frameworks, contrarian takes, operator depth. Length proportional to substance.</p>
+
+    <div class="section-actions">
+      <button class="action-btn primary" id="add-li-btn">+ Add LinkedIn Idea</button>
+    </div>
+    <div class="filter-bar">
+      <span class="filter-label">Filter</span>
+      <span class="pill active" data-filter="all" data-target="linkedin">All</span>
+      <span class="pill" data-filter="opinion" data-target="linkedin">Short Opinion</span>
+      <span class="pill" data-filter="longform" data-target="linkedin">Long-Form</span>
+      <span class="pill" data-filter="carousel" data-target="linkedin">Carousel</span>
+      <span class="pill" data-filter="leadmag" data-target="linkedin">Lead Magnet</span>
+      <span class="pill" data-filter="rebuttal" data-target="linkedin">Rebuttal/Comment</span>
+      <span class="pill" data-filter="operator" data-target="linkedin">Operator</span>
+    </div>
+
+    <div class="idea-list" id="li-ideas">
+      <!-- Ideas inserted by JS -->
+    </div>
+  </section>
+
+  <!-- ============================ YOUTUBE BANK ============================ -->
+  <section class="view" id="youtube">
+    <h1 class="view-title">YouTube Content Bank · 20 Additional Ideas</h1>
+    <p class="view-sub">These are <em>extra</em> ideas beyond the 30 in the detailed 90-day planner. Use as replacements for outline videos, double-down candidates, or backup when ideation runs slow.</p>
+
+    <div class="section-actions">
+      <button class="action-btn primary" id="add-yt-btn">+ Add YouTube Idea</button>
+    </div>
+    <div class="filter-bar">
+      <span class="filter-label">Filter</span>
+      <span class="pill active" data-filter="all" data-target="youtube">All</span>
+      <span class="pill" data-filter="ppc" data-target="youtube">Tactical PPC</span>
+      <span class="pill" data-filter="listing" data-target="youtube">Listing &amp; Catalog</span>
+      <span class="pill" data-filter="framework" data-target="youtube">Frameworks &amp; Takes</span>
+      <span class="pill" data-filter="case" data-target="youtube">Case Studies</span>
+    </div>
+
+    <div class="idea-list" id="yt-ideas">
+      <!-- Ideas inserted by JS -->
+    </div>
+  </section>
+
+  <!-- ============================ PODCAST ============================ -->
+  <section class="view" id="podcast">
+    <h1 class="view-title">Podcast · The Relationship Engine</h1>
+    <p class="view-sub">The podcast is the personality and trust vehicle that lets the tutorials punch above weight. One recording per week with your co-founder. Released as audio podcast + YouTube upload + 3–5 short clips. This is also where your co-founder builds personal authority.</p>
+
+    <h2 class="section-title"><span class="num">PC.1</span> Format &amp; Operating Principles</h2>
+    <div class="card-row row-2">
+      <div class="card">
+        <h3 class="sub-title">Format</h3>
+        <ul class="list">
+          <li><strong>Length:</strong> 45–75 min weekly. Tighter than typical agency podcasts. No filler.</li>
+          <li><strong>Hosts:</strong> Abdullah (COO) + Rehan (CEO). Two-host dynamic, real disagreement encouraged.</li>
+          <li><strong>Recording:</strong> Wednesday mornings, video-first (becomes YouTube upload too).</li>
+          <li><strong>Structure:</strong> Cold open into the tension or claim. No scripted intros. Get to substance in &lt;60 sec.</li>
+          <li><strong>Guests:</strong> Occasional but not weekly. Quality over volume. See guest pipeline below.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 class="sub-title">Voice Principles</h3>
+        <ul class="list">
+          <li><strong>Disagree authentically.</strong> When you and co-founder hold different views, lean in. Don't script agreement.</li>
+          <li><strong>Practitioner depth, not pundit takes.</strong> Reference real patterns from agency work, not industry headlines.</li>
+          <li><strong>Strong POV.</strong> Soft-take podcasts don't differentiate. Have positions. Defend them.</li>
+          <li><strong>No lifestyle content.</strong> Operator-to-operator, not behind-the-scenes-life.</li>
+          <li><strong>Useful first, opinion second.</strong> Listener should leave with something they can act on.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 class="section-title"><span class="num">PC.2</span> Episode Bank</h2>
+    <p style="color:var(--text-mut);font-size:13px;margin-bottom:14px;">Planned podcast episodes. Seeded with 12 — add new ones as you book them.</p>
+    <div class="section-actions">
+      <button class="action-btn primary" id="add-episode-btn">+ Add Episode</button>
+    </div>
+    <div class="pod-grid" id="episode-grid">
+      <!-- Rendered by JS -->
+    </div>
+
+    <h2 class="section-title"><span class="num">PC.3</span> Weekly Recording &amp; Production Workflow</h2>
+    <table class="tbl">
+      <thead>
+        <tr><th style="width: 140px">Day</th><th>Activity</th><th style="width: 120px">Time</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="bold">Monday</td><td>Topic locked + 5-bullet outline prepared</td><td class="gold">30 min</td><td class="mut">Topic from podcast bank or current events. Outline only — not scripted.</td></tr>
+        <tr><td class="bold">Wednesday AM</td><td>Recording with co-founder (video + audio)</td><td class="gold">75–90 min</td><td class="mut">Includes setup, recording, light review. One take ideally.</td></tr>
+        <tr><td class="bold">Wednesday</td><td>Both list 3–5 best moments from memory immediately after</td><td class="gold">15 min</td><td class="mut">Memorable moments = strongest clips. Do this while fresh.</td></tr>
+        <tr><td class="bold">Wednesday/Thursday</td><td>Editor: audio cleanup, light cuts, podcast version + YT version</td><td class="gold">Outsourced</td><td class="mut">Audio cleaner for podcast platforms, fuller video edit for YT</td></tr>
+        <tr><td class="bold">Thursday</td><td>Editor: identify timestamps for clips based on your memory list</td><td class="gold">Outsourced</td><td class="mut">Use Descript or similar — both formats output in one session</td></tr>
+        <tr><td class="bold">Friday</td><td>3–5 short clips delivered (60–90s vertical with captions)</td><td class="gold">Outsourced</td><td class="mut">Distributed across LinkedIn, Twitter, YT Shorts over following week</td></tr>
+        <tr><td class="bold">Sat/Sun</td><td>Podcast publishes (audio platforms) + YT upload + clip schedule</td><td class="gold">1 hr</td><td class="mut">Scheduled batch — not manual day-of</td></tr>
+      </tbody>
+    </table>
+
+    <h2 class="section-title"><span class="num">PC.4</span> Clip Repurposing Workflow</h2>
+    <p style="color:var(--text-mut);font-size:13px;margin-bottom:14px;">Each episode produces 3–5 short-form clips for distribution across the week. This is how the podcast feeds two personal brands (yours + co-founder's) and amplifies the main YouTube content.</p>
+
+    <table class="tbl">
+      <thead>
+        <tr><th>Day</th><th>Clip Type</th><th>Platform</th><th>Source Atom</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="bold">Day +1</td><td>Strongest contrarian take (60s)</td><td>LinkedIn video, Twitter video</td><td class="mut">[OPINION] or [HOT TAKE]</td></tr>
+        <tr><td class="bold">Day +2</td><td>Tactical insight clip (90s)</td><td>LinkedIn video, YouTube Shorts</td><td class="mut">[TACTIC] or [INSIGHT]</td></tr>
+        <tr><td class="bold">Day +3</td><td>Disagreement moment (75s)</td><td>Twitter video, YouTube Shorts</td><td class="mut">[DEBATE] moment</td></tr>
+        <tr><td class="bold">Day +4</td><td>Mental model / framework moment (90s)</td><td>LinkedIn video</td><td class="mut">[MODEL] or [FRAMEWORK]</td></tr>
+        <tr><td class="bold">Day +5</td><td>Co-founder strong moment</td><td>His LinkedIn (his standalone post)</td><td class="mut">Feeds his personal brand</td></tr>
+      </tbody>
+    </table>
+
+    <h2 class="section-title"><span class="num">PC.5</span> Guest Pipeline (Selective)</h2>
+    <p style="color:var(--text-mut);font-size:13px;margin-bottom:14px;">Guests amplify reach — each brings their audience. But quality over volume. Bad guests dilute the show. Target 1 guest every 4–6 episodes after Episode 6, not weekly.</p>
+
+    <div class="card-row row-2">
+      <div class="card">
+        <h3 class="sub-title">Ideal Guest Profile</h3>
+        <ul class="list">
+          <li><strong>Operators, not gurus.</strong> People running real businesses or agencies with substantive POVs.</li>
+          <li><strong>Adjacent expertise.</strong> Ecommerce ops specialists, AI-for-ecom builders, supply chain experts, brand exits.</li>
+          <li><strong>Strong takes welcome.</strong> Guest must have a position they can defend, not just experience to recount.</li>
+          <li><strong>Audience overlap.</strong> Their audience should genuinely be your potential clients.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 class="sub-title">Guest Pipeline Targets</h3>
+        <ul class="list">
+          <li><strong>Tier 1:</strong> Adjacent operators with 5–25k followers — easiest yes, real value.</li>
+          <li><strong>Tier 2:</strong> Mid-tier creators in Amazon space (not direct competitors) — Helium 10 hosts, supply chain SaaS founders.</li>
+          <li><strong>Tier 3 (stretch):</strong> Brandon Young, Mina Elias, etc. — only after Episode 12+ when you have track record to offer.</li>
+          <li><strong>Outreach:</strong> Personal LinkedIn DM, reference specific work, propose specific topic. Not generic "want to come on the show" asks.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h2 class="section-title"><span class="num">PC.6</span> Distribution &amp; Hosting</h2>
+    <table class="tbl">
+      <thead>
+        <tr><th>Channel</th><th>Format</th><th>Frequency</th><th>Notes</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="bold">Spotify</td><td>Audio episode</td><td class="gold">Weekly</td><td class="mut">Primary audio platform for podcast listeners</td></tr>
+        <tr><td class="bold">Apple Podcasts</td><td>Audio episode</td><td class="gold">Weekly</td><td class="mut">Secondary audio platform</td></tr>
+        <tr><td class="bold">YouTube (main channel)</td><td>Full video episode</td><td class="gold">Weekly (Wednesdays)</td><td class="mut">Counts as one of the 3 weekly uploads</td></tr>
+        <tr><td class="bold">LinkedIn</td><td>2–3 clips per episode</td><td class="gold">Spread across following week</td><td class="mut">Native video, 60–180s, with captions</td></tr>
+        <tr><td class="bold">Twitter/X</td><td>1–2 clips per episode</td><td class="gold">Spread across following week</td><td class="mut">Native video, vertical preferred</td></tr>
+        <tr><td class="bold">YouTube Shorts</td><td>1–2 clips per episode</td><td class="gold">Spread across following week</td><td class="mut">Vertical, captions, hooks first</td></tr>
+        <tr><td class="bold">Hosting</td><td>Transistor or Captivate</td><td class="gold">—</td><td class="mut">Cheap, professional, easy distribution to all audio platforms</td></tr>
+      </tbody>
+    </table>
+
+    <div class="callout">
+      <strong>The podcast is the trust accelerant.</strong> Tutorials build authority on tactics. Frameworks build authority on systems. The podcast builds authority on you — how you think, what you believe, how you handle disagreement. That's what makes the buyer decide they want to work with <em>you</em> specifically, not just any agency.
+    </div>
+  </section>
+
+  <!-- ============================ PIPELINE TRACKER ============================ -->
+  <section class="view" id="pipeline">
+    <h1 class="view-title">Pipeline Tracker · Path to $30K Pipeline</h1>
+    <p class="view-sub">PIPELINE = qualified conversations × probability of close × estimated retainer value. Track honestly. Pipeline is a leading indicator, not closed revenue.</p>
+
+    <h2 class="section-title"><span class="num">PT.1</span> The Funnel Math</h2>
+    <div class="pipeline-stat-row">
+      <div class="funnel-step">
+        <div class="funnel-num">01</div>
+        <div>
+          <div class="funnel-name">YT Subscribers</div>
+          <div class="funnel-meta">Audience build phase</div>
+        </div>
+        <div class="funnel-val">1.2K–3K</div>
+      </div>
+      <div class="funnel-step">
+        <div class="funnel-num">02</div>
+        <div>
+          <div class="funnel-name">Email Captures</div>
+          <div class="funnel-meta">From 4 lead magnets</div>
+        </div>
+        <div class="funnel-val">500–1,500</div>
+      </div>
+      <div class="funnel-step">
+        <div class="funnel-num">03</div>
+        <div>
+          <div class="funnel-name">Qualified Inbound Calls</div>
+          <div class="funnel-meta">Discovery calls booked</div>
+        </div>
+        <div class="funnel-val">8–20</div>
+      </div>
+      <div class="funnel-step">
+        <div class="funnel-num">04</div>
+        <div>
+          <div class="funnel-name">Proposals Sent</div>
+          <div class="funnel-meta">50–60% of calls</div>
+        </div>
+        <div class="funnel-val">4–12</div>
+      </div>
+      <div class="funnel-step">
+        <div class="funnel-num">05</div>
+        <div>
+          <div class="funnel-name">Pipeline Value</div>
+          <div class="funnel-meta">Proposals × avg retainer</div>
+        </div>
+        <div class="funnel-val">$15K–$80K</div>
+      </div>
+      <div class="funnel-step" style="border-color: var(--gold);">
+        <div class="funnel-num" style="color: var(--gold); opacity: 1;">06</div>
+        <div>
+          <div class="funnel-name" style="color: var(--gold);">90-Day Target</div>
+          <div class="funnel-meta">Mid-range, achievable</div>
+        </div>
+        <div class="funnel-val" style="font-size: 22px;">$30,000</div>
+      </div>
+    </div>
+
+    <h2 class="section-title"><span class="num">PT.2</span> Live Pipeline Tracker</h2>
+    <p style="color:var(--text-mut);font-size:13px;margin-bottom:14px;">Add a row per conversation. Pipeline value = retainer × probability. Update every Monday review.</p>
+
+    <div class="section-actions">
+      <button class="action-btn primary" id="add-lead-btn">+ Add Lead</button>
+      <button class="action-btn" id="export-pipeline-btn">Export Pipeline CSV</button>
+    </div>
+
+    <table class="tbl" id="pipeline-table">
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Source</th>
+          <th>Lead</th>
+          <th>Retainer</th>
+          <th>Prob.</th>
+          <th>Value</th>
+          <th>Stage</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="pipeline-rows">
+        <!-- Rendered by JS -->
+      </tbody>
+      <tfoot>
+        <tr style="background: rgba(201,169,97,0.08); border-top: 2px solid var(--gold);">
+          <td colspan="5" class="bold" style="padding: 16px; font-family: var(--serif); font-size: 14px;">TOTAL PIPELINE</td>
+          <td class="gold bold" id="pipeline-total" style="font-family: var(--serif); font-size: 18px; padding: 16px;">$0</td>
+          <td colspan="2" class="mut">Target: $30,000 by Day 90</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="callout">
+      <strong>How to use this tracker.</strong> Add a row per real conversation. Set retainer and probability honestly (probability = your gut estimate that this closes within 90 days, retainer = what they'd likely sign). The total tells you the realistic pipeline value. If you have $6K showing and the target is $30K, you need either more conversations or higher-value ones.
+    </div>
+
+    <h2 class="section-title"><span class="num">PT.3</span> The Offer Gap (Honest Note)</h2>
+    <div class="callout warn">
+      <strong>This system can't fix a weak offer or sales conversation.</strong> Content produces calls. Calls become pipeline only if (a) your offer is sharp, (b) you qualify well, (c) you close professionally. If your discovery-to-proposal conversion is currently &lt;40% or proposal-to-close is &lt;25%, the content engine will produce calls that never convert and the pipeline target will miss regardless of content volume. Worth a separate session on offer + sales process at Week 4–6 once you've felt where the friction is.
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Scaling Strivers · COO Operating System · 90-day inbound authority engine
+</footer>
+
+<script>
+  // ============= STATE & PERSISTENCE =============
+  const STORAGE_KEY = 'scaling_strivers_coo_os_v2';
+
+  // Seed data — used on first load only
+  const SEED_LI_IDEAS = [
+    {id:'li_1', cat:'opinion', format:'Short opinion', hook:'ACOS is the most overrated metric in Amazon advertising. Here\'s what 7-figure sellers actually watch.', insight:'ACOS ignores organic halo, profit margin, customer LTV. The 3 better metrics: TACOS, profit per session, contribution margin.', src:'YT Podcast Ep 1', len:'800-1200 char', status:'idea'},
+    {id:'li_2', cat:'opinion', format:'Short opinion', hook:'Most agencies start with PPC. We start with catalog. Here\'s why the order of operations matters more than any tactic.', insight:'PPC exposes whatever your listing already is. Layer 1 work compounds Layer 2 results.', src:'YT Framework intro (#3)', len:'800-1200 char', status:'idea'},
+    {id:'li_3', cat:'opinion', format:'Short opinion', hook:'Broad match isn\'t dangerous. Broad match WITHOUT a harvesting system is dangerous.', insight:'The default "avoid broad match" advice is right for unprepared accounts and wrong for structured ones. Mechanism matters.', src:'YT Video #1', len:'800-1200 char', status:'idea'},
+    {id:'li_4', cat:'opinion', format:'Short opinion', hook:'If your PPC sales dropped 30% overnight, don\'t touch your bids. Here\'s the 30-minute diagnostic instead.', insight:'4 root causes ranked by likelihood. Most sellers misdiagnose and adjust the wrong variable.', src:'YT Video #4', len:'600-1000 char', status:'idea'},
+    {id:'li_5', cat:'opinion', format:'Short opinion', hook:'I can predict an account\'s PPC ROI by looking at the listing for 90 seconds. Here\'s the 7-point audit.', insight:'Listing audit checklist that predicts paid ROI before you spend a dollar.', src:'YT Video #9 + Lead magnet', len:'900-1200 char', status:'idea'},
+    {id:'li_6', cat:'opinion', format:'Short opinion', hook:'Exact match still works. The reason isn\'t what you think.', insight:'Old mechanic: control. New mechanic: concentration. Most sellers set it up first instead of last.', src:'YT Video #6', len:'700-1100 char', status:'idea'},
+    {id:'li_7', cat:'opinion', format:'Short opinion', hook:'Stop running DSP. Or rather — stop running DSP until you meet these 5 criteria.', insight:'DSP qualification framework. Most sellers run DSP too early and waste 6 months learning.', src:'YT Video #10 outline', len:'900-1300 char', status:'idea'},
+    {id:'li_8', cat:'opinion', format:'Short opinion', hook:'TACOS is the single metric to watch if you only watch one.', insight:'Why TACOS captures what ACOS misses. Target ranges by category. How to drive it down systematically.', src:'YT Video #22', len:'800-1100 char', status:'idea'},
+    {id:'li_9', cat:'opinion', format:'Short opinion', hook:'"Just lower your ACOS" — and 4 other pieces of Amazon advice that are actively killing brands.', insight:'Compilation of bad advice with practitioner pushback on each.', src:'YT Video #24', len:'1000-1500 char', status:'idea'},
+    {id:'li_10', cat:'opinion', format:'Short opinion', hook:'Most agency client churn isn\'t about results. It\'s about communication. Here\'s what we changed.', insight:'Communication cadence + transparency drives retention more than ACOS reduction does.', src:'Pillar 1 Client Success', len:'900-1200 char', status:'idea'},
+    {id:'li_11', cat:'longform', format:'Long-form deep dive', hook:'The 4-Layer Amazon Growth Stack — full breakdown with each layer\'s purpose and leak points.', insight:'Your signature framework explained as standalone LinkedIn artifact.', src:'YT Video #3 (Framework)', len:'2000-3000 char', status:'idea'},
+    {id:'li_12', cat:'longform', format:'Long-form deep dive', hook:'Search term harvesting: the full weekly system that compounds (with the exact thresholds we use).', insight:'Process-thinking content. Promote/negate/broaden rules with quantified thresholds.', src:'YT Video #7', len:'2000-2800 char', status:'idea'},
+    {id:'li_13', cat:'longform', format:'Long-form deep dive', hook:'How we use Claude in our agency workflows — the 5 use cases that saved us 10+ hrs/week.', insight:'AI-for-agency content. Specific workflows, not theory.', src:'R&D 2.2 / 2.4', len:'2200-3000 char', status:'idea'},
+    {id:'li_14', cat:'longform', format:'Long-form deep dive', hook:'AMC audiences without the fluff — what they are, how they actually work, and the 3 to build first.', insight:'AMC concept-led long-form. Demystifies for the LinkedIn audience.', src:'R&D 2.1', len:'2200-3000 char', status:'idea'},
+    {id:'li_15', cat:'longform', format:'Long-form deep dive', hook:'The Layer 2 deep dive: campaign structure that compounds (most agencies build accounts that\'ll never scale).', insight:'Account architecture deep-dive.', src:'YT Video #18 outline', len:'2200-3200 char', status:'idea'},
+    {id:'li_16', cat:'longform', format:'Long-form deep dive', hook:'Why your Amazon brand hit a plateau (and the 5 diagnostic questions that find the leak).', insight:'Plateau-breaking content. Operator-confident, framework-anchored.', src:'YT Video #15 outline', len:'2000-2800 char', status:'idea'},
+    {id:'li_17', cat:'longform', format:'Long-form deep dive', hook:'The agency selection mistakes most $1M+ sellers make — and what to ask in interviews instead.', insight:'Implicit positioning. Helps buyers self-qualify.', src:'YT Podcast Ep 4', len:'2000-2800 char', status:'idea'},
+    {id:'li_18', cat:'longform', format:'Long-form deep dive', hook:'Profit-first PPC: the mental model that replaces ACOS-target bidding.', insight:'Contribution-margin-per-click thinking. Decision logic for bid scaling.', src:'YT Video adjacent', len:'2000-2800 char', status:'idea'},
+    {id:'li_19', cat:'longform', format:'Long-form deep dive', hook:'How we\'d scale a stagnant $300k/mo Amazon brand to $1M — the full 12-month roadmap.', insight:'Composite case study in LinkedIn long-form. Disclosure required.', src:'YT Video #21 outline', len:'2500-3500 char', status:'idea'},
+    {id:'li_20', cat:'longform', format:'Long-form deep dive', hook:'The brand defense layer most agencies completely ignore — and why it\'s your highest-ROI campaign type.', insight:'Layer 4 deep-dive. Brand-term defense, exact structure.', src:'YT Video #16 outline', len:'2000-2800 char', status:'idea'},
+    {id:'li_21', cat:'carousel', format:'Carousel', hook:'The 4-Layer Amazon Growth Stack — visual breakdown', insight:'Slide-by-slide diagram of framework. Highly shareable.', src:'YT Video #3', len:'8-10 slides', status:'idea'},
+    {id:'li_22', cat:'carousel', format:'Carousel', hook:'7-Point Amazon Listing Audit — checklist carousel', insight:'Each slide = one audit point with pass/fail criteria.', src:'YT Video #9', len:'9 slides', status:'idea'},
+    {id:'li_23', cat:'carousel', format:'Carousel', hook:'Amazon PPC match types decoded — when to use each', insight:'Decision tree carousel. Match type per scenario.', src:'YT Video #10', len:'6-8 slides', status:'idea'},
+    {id:'li_24', cat:'carousel', format:'Carousel', hook:'The search term harvesting system in 7 slides', insight:'Visual SOP. Promote/negate/broaden flow with thresholds.', src:'YT Video #7', len:'7 slides', status:'idea'},
+    {id:'li_25', cat:'carousel', format:'Carousel', hook:'5 AI workflows we use in our Amazon agency', insight:'Tactical AI use cases for ecom ops.', src:'R&D 2.2', len:'5-7 slides', status:'idea'},
+    {id:'li_26', cat:'carousel', format:'Carousel', hook:'Why most DSP setups fail — the 5 qualification gates', insight:'DSP readiness checklist carousel.', src:'YT Video #10', len:'6 slides', status:'idea'},
+    {id:'li_27', cat:'carousel', format:'Carousel', hook:'The Amazon agency red flags — what to watch for when hiring', insight:'Sales-adjacent positioning.', src:'YT Podcast Ep 4', len:'8 slides', status:'idea'},
+    {id:'li_28', cat:'carousel', format:'Carousel', hook:'TACOS calculation walkthrough — what to actually optimize', insight:'Metric education with visual examples.', src:'YT Video #22', len:'6 slides', status:'idea'},
+    {id:'li_29', cat:'leadmag', format:'Lead magnet promo', hook:'I built a 7-point Amazon listing audit. It\'s free. Comment "audit" and I\'ll send it.', insight:'Promo for Lead Magnet #1.', src:'Lead Magnet #1', len:'500-800 char', status:'idea'},
+    {id:'li_30', cat:'leadmag', format:'Lead magnet promo', hook:'The PPC bid profitability calculator we use internally — sharing the template.', insight:'Promo for Lead Magnet #2.', src:'Lead Magnet #2', len:'500-800 char', status:'idea'},
+    {id:'li_31', cat:'leadmag', format:'Lead magnet promo', hook:'Our search term harvesting SOP + template — comment "harvest" and I\'ll DM it.', insight:'Promo for Lead Magnet #3.', src:'Lead Magnet #3', len:'500-800 char', status:'idea'},
+    {id:'li_32', cat:'leadmag', format:'Lead magnet promo', hook:'The Growth Stack self-audit worksheet — figure out which layer is leaking your money.', insight:'Promo for Lead Magnet #4.', src:'Lead Magnet #4', len:'500-800 char', status:'idea'},
+    {id:'li_33', cat:'rebuttal', format:'Rebuttal post', hook:'I keep seeing "increase your bids by 20% if ACOS is below target" advice. Here\'s why that\'s mathematically wrong.', insight:'Pushback on common bad advice.', src:'YT Video #4 adjacent', len:'900-1300 char', status:'idea'},
+    {id:'li_34', cat:'rebuttal', format:'Rebuttal post', hook:'No, you don\'t need DSP if you\'re doing under $50k/month on Amazon. Here\'s the math.', insight:'Counter-trend post.', src:'YT Video #10', len:'1000-1400 char', status:'idea'},
+    {id:'li_35', cat:'rebuttal', format:'Comment-driven', hook:'A seller in the comments asked: "How do I know if my listings are good enough to scale PPC?" Here\'s the answer.', insight:'Q&A format. Builds visibility on past posts.', src:'YT Video #9', len:'1000-1500 char', status:'idea'},
+    {id:'li_36', cat:'rebuttal', format:'Contrarian/trend', hook:'Everyone\'s posting about Amazon\'s new AI shopping. Here\'s why it changes less than people think for serious sellers.', insight:'Industry-reaction post. Conviction-led.', src:'When relevant', len:'900-1300 char', status:'idea'},
+    {id:'li_37', cat:'operator', format:'Operator note', hook:'We onboarded a new client this week. The first 30 days look nothing like what most agencies do. Here\'s our process.', insight:'BTS without lifestyle. Process-focused.', src:'Pillar 1 Onboarding SOP', len:'1000-1500 char', status:'idea'},
+    {id:'li_38', cat:'operator', format:'Operator note', hook:'After 30 client audits this quarter, here are the 3 leak points that show up in 80%+ of accounts.', insight:'Pattern post from agency aggregate.', src:'Pillar 1 aggregate', len:'1200-1700 char', status:'idea'},
+    {id:'li_39', cat:'operator', format:'Operator note', hook:'We just built an internal tool for X using Claude Code. Here\'s the use case and what it does.', insight:'R&D-fed authority post.', src:'R&D 2.3', len:'900-1300 char', status:'idea'},
+    {id:'li_40', cat:'operator', format:'Operator note', hook:'90 days into building this content engine. Here\'s what worked, what didn\'t, what I\'d do differently.', insight:'Meta-reflection post at Day 90.', src:'Day 90 milestone', len:'1500-2200 char', status:'idea'},
+  ];
+
+  const SEED_YT_IDEAS = [
+    {id:'yt_E1', cat:'ppc', title:'Amazon Auto Campaigns: Why Most Sellers Set Them Up Wrong (And The Fix)', hook:'Most "set it and forget it" advice for auto campaigns leaves money on the table. Here\'s why and how to fix it.', src:'Junglr tactical contrarian', composite:'Northridge', status:'idea'},
+    {id:'yt_E2', cat:'ppc', title:'The Phrase Match Sweet Spot: When It Outperforms Both Broad And Exact', hook:'Phrase match is the campaign type most sellers underuse — and the bridge that makes broad-to-exact pipelines work.', src:'Junglr match-type series', composite:'Hexley', status:'idea'},
+    {id:'yt_E3', cat:'ppc', title:'Sponsored Brands That Actually Convert (Not Just Branded Defense)', hook:'Most sellers use Sponsored Brands only for brand defense — leaving 60% of the format\'s potential unused.', src:'Brandon Young methodology', composite:'Vela', status:'idea'},
+    {id:'yt_E4', cat:'ppc', title:'The Sponsored Display Audience Targeting You\'re Probably Missing', hook:'Sponsored Display is the most underutilized ad format on Amazon. Here are the 3 audiences that actually convert.', src:'Tactical concept teaching', composite:'Vela', status:'idea'},
+    {id:'yt_E5', cat:'ppc', title:'How To Read An Amazon Search Query Performance Report', hook:'Amazon gives you SQPR data and most sellers ignore it. Here\'s the report that should drive 50% of your PPC decisions.', src:'Brandon Young keyword methodology', composite:'Hexley', status:'idea'},
+    {id:'yt_E6', cat:'ppc', title:'Day-Parting On Amazon: Does It Actually Work? (Real Numbers)', hook:'Everyone\'s selling day-parting tools. Here\'s when day-parting genuinely moves the needle and when it\'s noise.', src:'Mina Elias tactical depth', composite:'Hexley', status:'idea'},
+    {id:'yt_E7', cat:'ppc', title:'The "Single Keyword Campaign" Strategy: Hype Or Real?', hook:'Single Keyword Ad Groups built half the agency industry. Are they still useful in 2026? Here\'s the honest answer.', src:'Junglr contrarian framing', composite:'Hexley', status:'idea'},
+    {id:'yt_E8', cat:'ppc', title:'The Negative Keyword Hierarchy Most Sellers Miss', hook:'Negatives at the wrong level either underperform or cannibalize wins. Here\'s the hierarchy that actually works.', src:'Mina Elias structural depth', composite:'Hexley', status:'idea'},
+    {id:'yt_E9', cat:'listing', title:'The A+ Content Mistake That Tanks Conversion', hook:'Most A+ Content is built by designers, not conversion-aware operators. Here\'s the structure that converts.', src:'MAG listing focus', composite:'Vela', status:'idea'},
+    {id:'yt_E10', cat:'listing', title:'Amazon Hero Image Testing: The 3-Frame Method', hook:'Your hero image drives CTR more than your title does. Here\'s the test methodology we run before any other listing change.', src:'MAG listing CTR focus', composite:'Northridge', status:'idea'},
+    {id:'yt_E11', cat:'listing', title:'Variation Strategy On Amazon: Parent-Child Structure That Compounds', hook:'Variation structure decisions made on day one determine your ranking ceiling.', src:'Brandon Young catalog depth', composite:'Hexley', status:'idea'},
+    {id:'yt_E12', cat:'listing', title:'Backend Keywords In 2026: What Actually Indexes', hook:'Most sellers waste their backend keyword space. Here\'s what Amazon actually indexes.', src:'Tactical SEO content', composite:'Hexley', status:'idea'},
+    {id:'yt_E13', cat:'framework', title:'The "Test Everything" Mindset Is Killing Your Account', hook:'Everyone tells you to "test everything." Here\'s why most A/B tests on Amazon are mathematically useless.', src:'Strong-take contrarian', composite:'Multiple', status:'idea'},
+    {id:'yt_E14', cat:'framework', title:'Why CTR Matters More Than CVR', hook:'CTR isn\'t just a vanity metric. It\'s the leading indicator that determines whether your other optimizations even matter.', src:'Strong-take + mechanism', composite:'Vela', status:'idea'},
+    {id:'yt_E15', cat:'framework', title:'The Profit-First Mental Model', hook:'Most operators look at their account through revenue lens. Here\'s what changes when you look at it through profit lens.', src:'Mina Elias profit-first POV', composite:'Northridge', status:'idea'},
+    {id:'yt_E16', cat:'framework', title:'When To Quit An Amazon Product (The Honest Framework)', hook:'Most sellers hold onto losing products way too long. Here\'s the decision framework for when to actually quit.', src:'Operator-confident strong-take', composite:'Northridge', status:'idea'},
+    {id:'yt_E17', cat:'case', title:'How I\'d Launch A New Amazon Product In 2026 (Full Playbook)', hook:'The Amazon launch playbook that worked in 2020 doesn\'t work in 2026. Here\'s the updated sequence.', src:'Adam Heist launch playbook', composite:'Vela (launching)', status:'idea'},
+    {id:'yt_E18', cat:'case', title:'How I\'d Recover A Suspended Amazon Brand', hook:'Suspension is the nightmare scenario. Here\'s the systematic recovery playbook.', src:'Operator-edge case', composite:'Composite scenario', status:'idea'},
+    {id:'yt_E19', cat:'case', title:'How I\'d Take A Brand From $1M To $5M Annual', hook:'Scaling past $1M is a different game than getting to $1M. Here\'s the 12-month roadmap.', src:'Brandon Young scaling case', composite:'8-figure composite', status:'idea'},
+    {id:'yt_E20', cat:'case', title:'How I\'d Audit My Own Amazon Account', hook:'You don\'t need to hire an agency to audit your account. Here\'s the exact hour-long process.', src:'Self-audit format', composite:'Northridge or Hexley', status:'idea'},
+  ];
+
+  const SEED_EXPERIMENTS = [
+    {id:'exp_1', name:'AI-assisted search term analysis workflow', subdept:'2.2', hypothesis:'Claude can surface non-obvious patterns in search term reports 10x faster than manual review', test:'Run weekly on 3 test accounts, compare time + quality vs manual', result:'', decision:'testing', content:'YT video #25, LinkedIn series'},
+    {id:'exp_2', name:'AMC query library — standard agency use', subdept:'2.1', hypothesis:'A library of 10 AMC queries delivers repeatable client insight without per-account custom work', test:'Build 10 queries, deploy on internal test instance', result:'', decision:'testing', content:'YT video, LinkedIn carousel, lead magnet'},
+    {id:'exp_3', name:'Claude Code internal reporting dashboard', subdept:'2.3', hypothesis:'Custom dashboard saves 5+ hrs/week per client report cycle', test:'Build MVP for one client account, measure time-to-report', result:'', decision:'testing', content:'Behind-the-scenes podcast topic'},
+    {id:'exp_4', name:'Listing audit framework as lead magnet', subdept:'2.6', hypothesis:'A 7-point listing audit PDF converts 8%+ of YT viewers to email captures', test:'Ship PDF by Day 30, track download + subsequent call bookings', result:'', decision:'testing', content:'Lead magnet itself = content'},
+    {id:'exp_5', name:'PPC profit-per-click calculator (MicroSaaS)', subdept:'2.7', hypothesis:'A web tool that calculates max profitable bid per keyword gets shared in seller communities', test:'Build MVP, share in 3 communities, measure organic adoption', result:'', decision:'testing', content:'YT video, LinkedIn launch post'},
+    {id:'exp_6', name:'SOP: Monthly client reporting cycle', subdept:'2.5', hypothesis:'Documenting the full workflow lets future hires execute without supervision', test:'Write SOP, run cycle from it solo, iterate', result:'', decision:'testing', content:'Behind-the-scenes content possible'},
+  ];
+
+  const SEED_LEADMAGS = [
+    {id:'lm_1', name:'The 7-Point Amazon Listing Audit', target:'Day 30', format:'PDF + Notion template', promo:'YT Video #9, LinkedIn posts', emails:'150-300 captures', status:'planned'},
+    {id:'lm_2', name:'Amazon PPC Bid Profitability Calculator', target:'Day 45', format:'Google Sheets template', promo:'YT Video #4, LinkedIn carousel', emails:'200-400 captures', status:'planned'},
+    {id:'lm_3', name:'Search Term Harvesting System (SOP + template)', target:'Day 60', format:'PDF SOP + Google Sheets template', promo:'YT Video #7, LinkedIn deep-dive', emails:'200-500 captures', status:'planned'},
+    {id:'lm_4', name:'The 4-Layer Growth Stack Self-Audit', target:'Day 75', format:'PDF interactive worksheet', promo:'YT Video #3, LinkedIn series', emails:'300-700 captures', status:'planned'},
+  ];
+
+  const SEED_EPISODES = [
+    {id:'ep_1', num:1, week:'Week 3', title:'"Why ACOS Is The Most Overrated Metric In Amazon Advertising"', desc:'Rehan makes the claim. Abdullah plays devil\'s advocate. ACOS vs TACOS vs contribution margin — and when each is right.', theme:'Strong-take debate', clips:'3-4 clips', status:'planned'},
+    {id:'ep_2', num:2, week:'Week 4', title:'"Catalog First or Ads First? The Order of Operations Debate"', desc:'Defending the 4-Layer Growth Stack\'s first principle. When does catalog-first break? Real disagreement, not scripted.', theme:'Framework defense', clips:'3 clips', status:'planned'},
+    {id:'ep_3', num:3, week:'Week 5', title:'"What\'s Actually Different About Scaling Amazon In 2026 (vs 2023)"', desc:'Industry POV. The 3 shifts that matter, the 3 that are noise. What you and Rehan are doing differently than 2 years ago.', theme:'Industry POV', clips:'4 clips', status:'planned'},
+    {id:'ep_4', num:4, week:'Week 6', title:'"The Agency Selection Mistake Most $1M+ Sellers Make"', desc:'Implicit positioning. The patterns from sellers who fired their previous agency.', theme:'Buyer education', clips:'3 clips', status:'planned'},
+    {id:'ep_5', num:5, week:'Week 7', title:'"AI in Amazon Operations — Real Use Cases vs Hype"', desc:'Where AI actually adds leverage in agency work, where it doesn\'t. Anti-hype, operator-honest.', theme:'AI POV', clips:'3-4 clips', status:'planned'},
+    {id:'ep_6', num:6, week:'Week 8', title:'"The Biggest Mistakes We\'ve Made Running The Agency"', desc:'Vulnerability-as-authority. What went wrong, what we changed.', theme:'Operator candor', clips:'3 clips', status:'planned'},
+    {id:'ep_7', num:7, week:'Week 9', title:'"Should You Hire In-House Or Use An Agency? (Honest Answer)"', desc:'Debate format. Abdullah and Rehan argue both sides genuinely.', theme:'Buyer education', clips:'3 clips', status:'planned'},
+    {id:'ep_8', num:8, week:'Week 10', title:'"Why Most Amazon Q4 Strategies Are Wrong"', desc:'Seasonal POV. Strong takes on what 90% of sellers do wrong in Q4.', theme:'Seasonal strategy', clips:'3 clips', status:'planned'},
+    {id:'ep_9', num:9, week:'Week 11', title:'"The Founder Mindset Shift To Scale Past $1M/Month"', desc:'Operator philosophy. What changes mentally when scaling 7-figure to 8-figure on Amazon.', theme:'Operator philosophy', clips:'2-3 clips', status:'planned'},
+    {id:'ep_10', num:10, week:'Week 12', title:'[Flexible — current events or recurring viewer questions]', desc:'Reserved for topical relevance. Use this slot for industry news or recurring patterns from comments.', theme:'TBD', clips:'2-3 clips', status:'planned'},
+    {id:'ep_11', num:11, week:'Week 13', title:'"90 Days In — What We Learned Building This Channel"', desc:'Meta-review. Honest assessment of the 90-day experiment.', theme:'Meta-reflection', clips:'3 clips', status:'planned'},
+    {id:'ep_12', num:12, week:'Week 13/14', title:'"The Updated Growth Stack — What We Changed After 30 Videos"', desc:'Framework v2. Refinements based on what 90 days of teaching the framework taught you.', theme:'Framework evolution', clips:'4 clips', status:'planned'},
+  ];
+
+  const defaultState = {
+    leads: [],
+    clients: [],
+    reviews: [],
+    liIdeas: SEED_LI_IDEAS.map(i => ({...i})),
+    ytIdeas: SEED_YT_IDEAS.map(i => ({...i})),
+    experiments: SEED_EXPERIMENTS.map(e => ({...e})),
+    leadmags: SEED_LEADMAGS.map(l => ({...l})),
+    episodes: SEED_EPISODES.map(e => ({...e})),
+    lastBackup: null,
+    lastModified: null,
+  };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return JSON.parse(JSON.stringify(defaultState));
+      const parsed = JSON.parse(raw);
+      // Merge with defaults for any new fields added in updates
+      return { ...JSON.parse(JSON.stringify(defaultState)), ...parsed };
+    } catch (e) {
+      console.error('Failed to load state:', e);
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+  }
+
+  function saveState() {
+    state.lastModified = new Date().toISOString();
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      toast('Could not save — browser storage may be full', true);
+    }
+  }
+
+  let state = loadState();
+
+  // ============= TOAST =============
+  function toast(msg, isError = false) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.toggle('error', isError);
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  // ============= TAB NAVIGATION =============
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById(tab.dataset.view).classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  document.querySelectorAll('.pillar-card').forEach(card => {
+    card.addEventListener('click', () => {
+      const tab = card.dataset.tab;
+      document.querySelector(`.tab[data-view="${tab}"]`)?.click();
+    });
+  });
+
+  // ============= MODAL HELPERS =============
+  function openModal(id) { document.getElementById(id).classList.add('active'); }
+  function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+  document.querySelectorAll('[data-close]').forEach(btn => {
+    btn.addEventListener('click', () => closeModal(btn.dataset.close));
+  });
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) overlay.classList.remove('active');
+    });
+  });
+
+  // ============= GENERIC HELPERS =============
+  function uid(prefix) { return prefix + '_' + Date.now() + '_' + Math.floor(Math.random()*999); }
+  function val(id) { return document.getElementById(id).value; }
+  function setVal(id, v) { document.getElementById(id).value = v || ''; }
+
+  // ============= LEADS CRUD =============
+  let editingLeadId = null;
+  function openLeadModal(leadId = null) {
+    editingLeadId = leadId;
+    if (leadId) {
+      const lead = state.leads.find(l => l.id === leadId);
+      if (!lead) return;
+      document.getElementById('lead-modal-title').textContent = 'Edit Lead';
+      setVal('lead-name', lead.name); setVal('lead-source', lead.source);
+      setVal('lead-date', lead.date); setVal('lead-retainer', lead.retainer);
+      setVal('lead-prob', lead.prob); setVal('lead-stage', lead.stage);
+      setVal('lead-notes', lead.notes);
+    } else {
+      document.getElementById('lead-modal-title').textContent = 'Add New Lead';
+      setVal('lead-name', ''); setVal('lead-source', '');
+      setVal('lead-date', new Date().toISOString().split('T')[0]);
+      setVal('lead-retainer', '5000'); setVal('lead-prob', '30');
+      setVal('lead-stage', 'discovery'); setVal('lead-notes', '');
+    }
+    openModal('lead-modal');
+  }
+  document.getElementById('save-lead').addEventListener('click', () => {
+    const name = val('lead-name').trim();
+    if (!name) { toast('Lead name required', true); return; }
+    const data = { name, source: val('lead-source').trim(), date: val('lead-date'),
+      retainer: parseFloat(val('lead-retainer')) || 0, prob: parseFloat(val('lead-prob')) || 0,
+      stage: val('lead-stage'), notes: val('lead-notes').trim() };
+    if (editingLeadId) {
+      const idx = state.leads.findIndex(l => l.id === editingLeadId);
+      if (idx >= 0) state.leads[idx] = { ...state.leads[idx], ...data };
+      toast('Lead updated');
+    } else {
+      state.leads.unshift({ id: uid('L'), ...data });
+      toast('Lead added');
+    }
+    saveState(); renderPipeline(); renderLivePipeline(); closeModal('lead-modal');
+  });
+  function deleteLead(id) {
+    if (!confirm('Delete this lead?')) return;
+    state.leads = state.leads.filter(l => l.id !== id);
+    saveState(); renderPipeline(); renderLivePipeline(); toast('Lead deleted');
+  }
+  function renderPipeline() {
+    const tbody = document.getElementById('pipeline-rows');
+    if (!tbody) return;
+    if (state.leads.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><strong>No leads yet</strong>Add your first pipeline conversation.</div></td></tr>`;
+    } else {
+      tbody.innerHTML = state.leads.map(lead => {
+        const value = (lead.retainer * lead.prob / 100);
+        return `<tr>
+          <td class="mut" style="font-size:11.5px;">${lead.date || '—'}</td>
+          <td class="mut">${lead.source || '—'}</td>
+          <td class="bold">${lead.name}</td>
+          <td class="gold">$${(lead.retainer || 0).toLocaleString()}</td>
+          <td class="gold">${lead.prob || 0}%</td>
+          <td class="gold bold">$${value.toLocaleString('en-US', { maximumFractionDigits: 0 })}</td>
+          <td><small class="tag stage-${lead.stage}">${lead.stage}</small></td>
+          <td><div class="row-actions">
+            <button onclick="openLeadModal('${lead.id}')">Edit</button>
+            <button class="del" onclick="deleteLead('${lead.id}')">×</button>
+          </div></td>
+        </tr>`;
+      }).join('');
+    }
+    const total = state.leads.reduce((s, l) => s + (l.retainer * l.prob / 100), 0);
+    document.getElementById('pipeline-total').textContent = '$' + total.toLocaleString('en-US', { maximumFractionDigits: 0 });
+  }
+  function renderLivePipeline() {
+    const total = state.leads.reduce((s, l) => s + (l.retainer * l.prob / 100), 0);
+    document.getElementById('live-pipeline').textContent = '$' + (total >= 1000 ? (total/1000).toFixed(1) + 'K' : total.toLocaleString());
+  }
+  document.getElementById('add-lead-btn')?.addEventListener('click', () => openLeadModal());
+  document.getElementById('qa-add-lead')?.addEventListener('click', () => openLeadModal());
+
+  // ============= CLIENTS CRUD =============
+  let editingClientId = null;
+  function openClientModal(clientId = null) {
+    editingClientId = clientId;
+    if (clientId) {
+      const c = state.clients.find(x => x.id === clientId);
+      if (!c) return;
+      document.getElementById('client-modal-title').textContent = 'Edit Client';
+      setVal('client-name', c.name); setVal('client-mrr', c.mrr);
+      setVal('client-onboard', c.onboard); setVal('client-layer', c.layer);
+      setVal('client-status', c.status); setVal('client-review', c.review);
+      setVal('client-action', c.action);
+    } else {
+      document.getElementById('client-modal-title').textContent = 'Add Client';
+      ['client-name','client-mrr','client-review','client-action'].forEach(id => setVal(id, ''));
+      setVal('client-onboard', new Date().toISOString().split('T')[0]);
+      setVal('client-layer', 'L1'); setVal('client-status', 'healthy');
+    }
+    openModal('client-modal');
+  }
+  document.getElementById('save-client').addEventListener('click', () => {
+    const name = val('client-name').trim();
+    if (!name) { toast('Client name required', true); return; }
+    const data = { name, mrr: parseFloat(val('client-mrr')) || 0, onboard: val('client-onboard'),
+      layer: val('client-layer'), status: val('client-status'), review: val('client-review'),
+      action: val('client-action').trim() };
+    if (editingClientId) {
+      const idx = state.clients.findIndex(c => c.id === editingClientId);
+      if (idx >= 0) state.clients[idx] = { ...state.clients[idx], ...data };
+      toast('Client updated');
+    } else {
+      state.clients.unshift({ id: uid('C'), ...data });
+      toast('Client added');
+    }
+    saveState(); renderClients(); closeModal('client-modal');
+  });
+  function deleteClient(id) {
+    if (!confirm('Remove client?')) return;
+    state.clients = state.clients.filter(c => c.id !== id);
+    saveState(); renderClients(); toast('Client removed');
+  }
+  function renderClients() {
+    const tbody = document.getElementById('client-rows');
+    if (!tbody) return;
+    const labels = { healthy: 'Healthy', watch: 'Watch', risk: 'At Risk' };
+    const tags = { healthy: 'green', watch: 'amber', risk: 'red' };
+    if (state.clients.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><strong>No clients added yet</strong>Click "Add Client" to start tracking.</div></td></tr>`;
+    } else {
+      tbody.innerHTML = state.clients.map(c => `<tr>
+        <td class="bold">${c.name}</td>
+        <td class="gold">$${(c.mrr || 0).toLocaleString()}</td>
+        <td class="mut" style="font-size:11.5px;">${c.onboard || '—'}</td>
+        <td class="mut">${c.layer || '—'}</td>
+        <td><small class="tag ${tags[c.status]}">${labels[c.status]}</small></td>
+        <td class="mut" style="font-size:11.5px;">${c.review || '—'}</td>
+        <td class="mut" style="font-size:12px;">${c.action || '—'}</td>
+        <td><div class="row-actions">
+          <button onclick="openClientModal('${c.id}')">Edit</button>
+          <button class="del" onclick="deleteClient('${c.id}')">×</button>
+        </div></td>
+      </tr>`).join('');
+    }
+    const total = state.clients.reduce((s, c) => s + (c.mrr || 0), 0);
+    document.getElementById('client-mrr-total').textContent = '$' + total.toLocaleString();
+  }
+  document.getElementById('add-client-btn')?.addEventListener('click', () => openClientModal());
+  document.getElementById('qa-add-client')?.addEventListener('click', () => openClientModal());
+
+  // ============= REVIEWS =============
+  function openReviewModal() {
+    document.getElementById('review-week-num').textContent = `Week ${state.reviews.length + 1}`;
+    setVal('review-date', new Date().toISOString().split('T')[0]);
+    ['review-best','review-best-why','review-worst','review-worst-why','review-double','review-adjust','review-pipeline'].forEach(id => setVal(id, ''));
+    openModal('review-modal');
+  }
+  document.getElementById('save-review').addEventListener('click', () => {
+    const review = { id: uid('R'), weekNum: state.reviews.length + 1,
+      date: val('review-date'), best: val('review-best').trim(), bestWhy: val('review-best-why').trim(),
+      worst: val('review-worst').trim(), worstWhy: val('review-worst-why').trim(),
+      double: val('review-double').trim(), adjust: val('review-adjust').trim(),
+      pipelineNote: val('review-pipeline').trim() };
+    state.reviews.unshift(review);
+    saveState(); renderReviews(); closeModal('review-modal'); toast('Weekly review saved');
+  });
+  function renderReviews() {
+    const container = document.getElementById('review-list');
+    if (!container) return;
+    if (state.reviews.length === 0) {
+      container.innerHTML = `<div class="empty-state"><strong>No reviews logged yet</strong>Use "+ Monday Review" above every Monday morning.</div>`;
+      return;
+    }
+    container.innerHTML = state.reviews.slice(0, 5).map(r => `
+      <div class="review-entry">
+        <div class="review-entry-head">
+          <div class="review-entry-date">Week ${r.weekNum} · ${r.date}</div>
+          <button class="action-btn small" onclick="deleteReview('${r.id}')">×</button>
+        </div>
+        <div class="review-entry-body">
+          ${r.best ? `<p><strong>Best:</strong> ${r.best}${r.bestWhy ? ' — ' + r.bestWhy : ''}</p>` : ''}
+          ${r.worst ? `<p><strong>Worst:</strong> ${r.worst}${r.worstWhy ? ' — ' + r.worstWhy : ''}</p>` : ''}
+          ${r.double ? `<p><strong>Double down:</strong> ${r.double}</p>` : ''}
+          ${r.adjust ? `<p><strong>Next week:</strong> ${r.adjust}</p>` : ''}
+          ${r.pipelineNote ? `<p><strong>Pipeline:</strong> ${r.pipelineNote}</p>` : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+  function deleteReview(id) {
+    if (!confirm('Delete review?')) return;
+    state.reviews = state.reviews.filter(r => r.id !== id);
+    saveState(); renderReviews();
+  }
+  document.getElementById('qa-add-review')?.addEventListener('click', openReviewModal);
+
+  // ============= LINKEDIN IDEAS CRUD =============
+  let editingLiId = null;
+  const STATUS_FLOW = ['idea', 'brief', 'drafted', 'recorded', 'published'];
+  const STATUS_LABELS = { idea: 'Idea', brief: 'Brief', drafted: 'Drafted', recorded: 'Recorded', published: 'Published' };
+
+  function openLiModal(id = null) {
+    editingLiId = id;
+    const deleteBtn = document.getElementById('delete-li');
+    if (id) {
+      const idea = state.liIdeas.find(i => i.id === id);
+      if (!idea) return;
+      document.getElementById('li-modal-title').textContent = 'Edit LinkedIn Idea';
+      setVal('li-hook', idea.hook); setVal('li-insight', idea.insight);
+      setVal('li-cat', idea.cat); setVal('li-format', idea.format);
+      setVal('li-src', idea.src); setVal('li-len', idea.len);
+      setVal('li-status', idea.status || 'idea');
+      deleteBtn.style.display = 'inline-flex';
+    } else {
+      document.getElementById('li-modal-title').textContent = 'Add LinkedIn Idea';
+      ['li-hook','li-insight','li-format','li-src','li-len'].forEach(f => setVal(f, ''));
+      setVal('li-cat', 'opinion'); setVal('li-status', 'idea');
+      deleteBtn.style.display = 'none';
+    }
+    openModal('li-modal');
+  }
+  document.getElementById('save-li').addEventListener('click', () => {
+    const hook = val('li-hook').trim();
+    if (!hook) { toast('Hook is required', true); return; }
+    const data = { hook, insight: val('li-insight').trim(), cat: val('li-cat'),
+      format: val('li-format').trim() || 'Post', src: val('li-src').trim(),
+      len: val('li-len').trim(), status: val('li-status') };
+    if (editingLiId) {
+      const idx = state.liIdeas.findIndex(i => i.id === editingLiId);
+      if (idx >= 0) state.liIdeas[idx] = { ...state.liIdeas[idx], ...data };
+      toast('Idea updated');
+    } else {
+      state.liIdeas.unshift({ id: uid('li'), ...data });
+      toast('Idea added');
+    }
+    saveState();
+    const activeFilter = document.querySelector('.pill[data-target="linkedin"].active')?.dataset.filter || 'all';
+    renderLinkedIn(activeFilter); closeModal('li-modal');
+  });
+  document.getElementById('delete-li').addEventListener('click', () => {
+    if (!editingLiId) return;
+    if (!confirm('Delete this LinkedIn idea?')) return;
+    state.liIdeas = state.liIdeas.filter(i => i.id !== editingLiId);
+    saveState();
+    const activeFilter = document.querySelector('.pill[data-target="linkedin"].active')?.dataset.filter || 'all';
+    renderLinkedIn(activeFilter); closeModal('li-modal'); toast('Idea deleted');
+  });
+  document.getElementById('add-li-btn')?.addEventListener('click', () => openLiModal());
+
+  function advanceLiStatus(id, e) {
+    e.stopPropagation();
+    const idea = state.liIdeas.find(i => i.id === id);
+    if (!idea) return;
+    const idx = STATUS_FLOW.indexOf(idea.status || 'idea');
+    idea.status = STATUS_FLOW[(idx + 1) % STATUS_FLOW.length];
+    saveState();
+    const activeFilter = document.querySelector('.pill[data-target="linkedin"].active')?.dataset.filter || 'all';
+    renderLinkedIn(activeFilter);
+  }
+
+  function renderLinkedIn(filter = 'all') {
+    const container = document.getElementById('li-ideas');
+    if (!container) return;
+    const filtered = state.liIdeas.filter(i => filter === 'all' || i.cat === filter);
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="empty-state"><strong>No LinkedIn ideas in this category</strong>Click "+ Add LinkedIn Idea" to add one.</div>`;
+      return;
+    }
+    container.innerHTML = filtered.map((idea, idx) => `
+      <div class="idea" onclick="openLiModal('${idea.id}')">
+        <span class="idea-num">LI · ${String(idx + 1).padStart(2, '0')}</span>
+        <span class="idea-format">${idea.format}</span>
+        <span class="status-current ${idea.status || 'idea'}" onclick="advanceLiStatus('${idea.id}', event)" style="margin-left:8px;">${STATUS_LABELS[idea.status || 'idea']}</span>
+        <div class="idea-hook">${idea.hook}</div>
+        <div class="idea-insight">${idea.insight || ''}</div>
+        <div class="idea-meta">
+          <span>Source · <strong>${idea.src || '—'}</strong></span>
+          <span>Length · <strong>${idea.len || '—'}</strong></span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ============= YOUTUBE IDEAS CRUD =============
+  let editingYtId = null;
+  function openYtModal(id = null) {
+    editingYtId = id;
+    const deleteBtn = document.getElementById('delete-yt');
+    if (id) {
+      const idea = state.ytIdeas.find(i => i.id === id);
+      if (!idea) return;
+      document.getElementById('yt-modal-title').textContent = 'Edit YouTube Idea';
+      setVal('yt-title', idea.title); setVal('yt-hook', idea.hook);
+      setVal('yt-cat', idea.cat); setVal('yt-src', idea.src);
+      setVal('yt-composite', idea.composite); setVal('yt-status', idea.status || 'idea');
+      deleteBtn.style.display = 'inline-flex';
+    } else {
+      document.getElementById('yt-modal-title').textContent = 'Add YouTube Idea';
+      ['yt-title','yt-hook','yt-src','yt-composite'].forEach(f => setVal(f, ''));
+      setVal('yt-cat', 'ppc'); setVal('yt-status', 'idea');
+      deleteBtn.style.display = 'none';
+    }
+    openModal('yt-modal');
+  }
+  document.getElementById('save-yt').addEventListener('click', () => {
+    const title = val('yt-title').trim();
+    if (!title) { toast('Title required', true); return; }
+    const data = { title, hook: val('yt-hook').trim(), cat: val('yt-cat'),
+      src: val('yt-src').trim(), composite: val('yt-composite').trim(), status: val('yt-status') };
+    if (editingYtId) {
+      const idx = state.ytIdeas.findIndex(i => i.id === editingYtId);
+      if (idx >= 0) state.ytIdeas[idx] = { ...state.ytIdeas[idx], ...data };
+      toast('Idea updated');
+    } else {
+      state.ytIdeas.unshift({ id: uid('yt'), ...data });
+      toast('Idea added');
+    }
+    saveState();
+    const activeFilter = document.querySelector('.pill[data-target="youtube"].active')?.dataset.filter || 'all';
+    renderYouTube(activeFilter); closeModal('yt-modal');
+  });
+  document.getElementById('delete-yt').addEventListener('click', () => {
+    if (!editingYtId) return;
+    if (!confirm('Delete this YouTube idea?')) return;
+    state.ytIdeas = state.ytIdeas.filter(i => i.id !== editingYtId);
+    saveState();
+    const activeFilter = document.querySelector('.pill[data-target="youtube"].active')?.dataset.filter || 'all';
+    renderYouTube(activeFilter); closeModal('yt-modal'); toast('Idea deleted');
+  });
+  document.getElementById('add-yt-btn')?.addEventListener('click', () => openYtModal());
+
+  function advanceYtStatus(id, e) {
+    e.stopPropagation();
+    const idea = state.ytIdeas.find(i => i.id === id);
+    if (!idea) return;
+    const idx = STATUS_FLOW.indexOf(idea.status || 'idea');
+    idea.status = STATUS_FLOW[(idx + 1) % STATUS_FLOW.length];
+    saveState();
+    const activeFilter = document.querySelector('.pill[data-target="youtube"].active')?.dataset.filter || 'all';
+    renderYouTube(activeFilter);
+  }
+
+  function renderYouTube(filter = 'all') {
+    const container = document.getElementById('yt-ideas');
+    if (!container) return;
+    const filtered = state.ytIdeas.filter(i => filter === 'all' || i.cat === filter);
+    if (filtered.length === 0) {
+      container.innerHTML = `<div class="empty-state"><strong>No YouTube ideas in this category</strong>Click "+ Add YouTube Idea" to add one.</div>`;
+      return;
+    }
+    container.innerHTML = filtered.map((idea, idx) => `
+      <div class="idea" onclick="openYtModal('${idea.id}')">
+        <span class="idea-num">YT · ${String(idx + 1).padStart(2, '0')}</span>
+        <span class="status-current ${idea.status || 'idea'}" onclick="advanceYtStatus('${idea.id}', event)" style="margin-left:8px;">${STATUS_LABELS[idea.status || 'idea']}</span>
+        <div class="idea-hook">${idea.title}</div>
+        <div class="idea-insight">${idea.hook || ''}</div>
+        <div class="idea-meta">
+          <span>Inspired by · <strong>${idea.src || '—'}</strong></span>
+          <span>Composite · <strong>${idea.composite || '—'}</strong></span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ============= EXPERIMENTS CRUD =============
+  let editingExpId = null;
+  function openExpModal(id = null) {
+    editingExpId = id;
+    const deleteBtn = document.getElementById('delete-exp');
+    if (id) {
+      const e = state.experiments.find(x => x.id === id);
+      if (!e) return;
+      document.getElementById('exp-modal-title').textContent = 'Edit Experiment';
+      setVal('exp-name', e.name); setVal('exp-subdept', e.subdept);
+      setVal('exp-decision', e.decision); setVal('exp-hypothesis', e.hypothesis);
+      setVal('exp-test', e.test); setVal('exp-result', e.result);
+      setVal('exp-content', e.content);
+      deleteBtn.style.display = 'inline-flex';
+    } else {
+      document.getElementById('exp-modal-title').textContent = 'Add Experiment';
+      ['exp-name','exp-hypothesis','exp-test','exp-result','exp-content'].forEach(f => setVal(f, ''));
+      setVal('exp-subdept', '2.1'); setVal('exp-decision', 'testing');
+      deleteBtn.style.display = 'none';
+    }
+    openModal('exp-modal');
+  }
+  document.getElementById('save-exp').addEventListener('click', () => {
+    const name = val('exp-name').trim();
+    if (!name) { toast('Experiment name required', true); return; }
+    const data = { name, subdept: val('exp-subdept'), decision: val('exp-decision'),
+      hypothesis: val('exp-hypothesis').trim(), test: val('exp-test').trim(),
+      result: val('exp-result').trim(), content: val('exp-content').trim() };
+    if (editingExpId) {
+      const idx = state.experiments.findIndex(e => e.id === editingExpId);
+      if (idx >= 0) state.experiments[idx] = { ...state.experiments[idx], ...data };
+      toast('Experiment updated');
+    } else {
+      state.experiments.unshift({ id: uid('exp'), ...data });
+      toast('Experiment added');
+    }
+    saveState(); renderExperiments(); closeModal('exp-modal');
+  });
+  document.getElementById('delete-exp').addEventListener('click', () => {
+    if (!editingExpId) return;
+    if (!confirm('Delete this experiment?')) return;
+    state.experiments = state.experiments.filter(e => e.id !== editingExpId);
+    saveState(); renderExperiments(); closeModal('exp-modal'); toast('Experiment deleted');
+  });
+  document.getElementById('add-experiment-btn')?.addEventListener('click', () => openExpModal());
+
+  function renderExperiments() {
+    const tbody = document.getElementById('experiment-rows');
+    if (!tbody) return;
+    if (state.experiments.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><strong>No experiments tracked yet</strong>Click "+ Add Experiment" to start.</div></td></tr>`;
+      return;
+    }
+    const decisionTags = { testing: 'amber', iterate: 'gold', kill: 'red', scale: 'green' };
+    const decisionLabels = { testing: 'Testing', iterate: 'Iterating', kill: 'Killed', scale: 'Scaling' };
+    tbody.innerHTML = state.experiments.map(e => `
+      <tr>
+        <td class="bold" style="cursor:pointer;" onclick="openExpModal('${e.id}')">${e.name}</td>
+        <td><small class="tag gold">${e.subdept}</small></td>
+        <td class="mut">${e.hypothesis || '—'}</td>
+        <td class="mut">${e.test || '—'}</td>
+        <td>${e.content ? `<span class="gold">${e.content}</span>` : '<span class="mut">—</span>'}<br><small class="tag ${decisionTags[e.decision]}" style="margin-top:6px;display:inline-block;">${decisionLabels[e.decision]}</small></td>
+        <td><div class="row-actions">
+          <button onclick="openExpModal('${e.id}')">Edit</button>
+        </div></td>
+      </tr>
+    `).join('');
+  }
+
+  // ============= LEAD MAGNETS CRUD =============
+  let editingLmId = null;
+  function openLmModal(id = null) {
+    editingLmId = id;
+    const deleteBtn = document.getElementById('delete-lm');
+    if (id) {
+      const lm = state.leadmags.find(l => l.id === id);
+      if (!lm) return;
+      document.getElementById('lm-modal-title').textContent = 'Edit Lead Magnet';
+      setVal('lm-name', lm.name); setVal('lm-target', lm.target);
+      setVal('lm-format', lm.format); setVal('lm-promo', lm.promo);
+      setVal('lm-target-emails', lm.emails); setVal('lm-status', lm.status);
+      deleteBtn.style.display = 'inline-flex';
+    } else {
+      document.getElementById('lm-modal-title').textContent = 'Add Lead Magnet';
+      ['lm-name','lm-target','lm-format','lm-promo','lm-target-emails'].forEach(f => setVal(f, ''));
+      setVal('lm-status', 'planned');
+      deleteBtn.style.display = 'none';
+    }
+    openModal('lm-modal');
+  }
+  document.getElementById('save-lm').addEventListener('click', () => {
+    const name = val('lm-name').trim();
+    if (!name) { toast('Name required', true); return; }
+    const data = { name, target: val('lm-target').trim(), format: val('lm-format').trim(),
+      promo: val('lm-promo').trim(), emails: val('lm-target-emails').trim(), status: val('lm-status') };
+    if (editingLmId) {
+      const idx = state.leadmags.findIndex(l => l.id === editingLmId);
+      if (idx >= 0) state.leadmags[idx] = { ...state.leadmags[idx], ...data };
+      toast('Lead magnet updated');
+    } else {
+      state.leadmags.push({ id: uid('lm'), ...data });
+      toast('Lead magnet added');
+    }
+    saveState(); renderLeadmags(); closeModal('lm-modal');
+  });
+  document.getElementById('delete-lm').addEventListener('click', () => {
+    if (!editingLmId) return;
+    if (!confirm('Delete this lead magnet?')) return;
+    state.leadmags = state.leadmags.filter(l => l.id !== editingLmId);
+    saveState(); renderLeadmags(); closeModal('lm-modal'); toast('Lead magnet deleted');
+  });
+  document.getElementById('add-leadmag-btn')?.addEventListener('click', () => openLmModal());
+
+  function renderLeadmags() {
+    const tbody = document.getElementById('leadmag-rows');
+    if (!tbody) return;
+    if (state.leadmags.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7"><div class="empty-state"><strong>No lead magnets tracked yet</strong>Click "+ Add Lead Magnet" to start.</div></td></tr>`;
+      return;
+    }
+    const statusTags = { planned: 'amber', building: 'gold', live: 'green', retired: 'red' };
+    const statusLabels = { planned: 'Planned', building: 'Building', live: 'Live', retired: 'Retired' };
+    tbody.innerHTML = state.leadmags.map(lm => `
+      <tr>
+        <td class="bold" style="cursor:pointer;" onclick="openLmModal('${lm.id}')">${lm.name}</td>
+        <td><small class="tag gold">${lm.target || '—'}</small></td>
+        <td class="mut">${lm.format || '—'}</td>
+        <td class="mut">${lm.promo || '—'}</td>
+        <td class="gold">${lm.emails || '—'}</td>
+        <td><small class="tag ${statusTags[lm.status]}">${statusLabels[lm.status]}</small></td>
+        <td><div class="row-actions">
+          <button onclick="openLmModal('${lm.id}')">Edit</button>
+        </div></td>
+      </tr>
+    `).join('');
+  }
+
+  // ============= PODCAST EPISODES CRUD =============
+  let editingEpId = null;
+  function openEpModal(id = null) {
+    editingEpId = id;
+    const deleteBtn = document.getElementById('delete-ep');
+    if (id) {
+      const ep = state.episodes.find(e => e.id === id);
+      if (!ep) return;
+      document.getElementById('ep-modal-title').textContent = 'Edit Episode';
+      setVal('ep-num', ep.num); setVal('ep-week', ep.week);
+      setVal('ep-title-field', ep.title); setVal('ep-desc-field', ep.desc);
+      setVal('ep-theme', ep.theme); setVal('ep-clips', ep.clips);
+      setVal('ep-status', ep.status || 'planned');
+      deleteBtn.style.display = 'inline-flex';
+    } else {
+      document.getElementById('ep-modal-title').textContent = 'Add Episode';
+      setVal('ep-num', state.episodes.length + 1);
+      ['ep-week','ep-title-field','ep-desc-field','ep-theme','ep-clips'].forEach(f => setVal(f, ''));
+      setVal('ep-status', 'planned');
+      deleteBtn.style.display = 'none';
+    }
+    openModal('ep-modal');
+  }
+  document.getElementById('save-ep').addEventListener('click', () => {
+    const title = val('ep-title-field').trim();
+    if (!title) { toast('Title required', true); return; }
+    const data = { num: parseInt(val('ep-num')) || (state.episodes.length + 1),
+      week: val('ep-week').trim(), title, desc: val('ep-desc-field').trim(),
+      theme: val('ep-theme').trim(), clips: val('ep-clips').trim(), status: val('ep-status') };
+    if (editingEpId) {
+      const idx = state.episodes.findIndex(e => e.id === editingEpId);
+      if (idx >= 0) state.episodes[idx] = { ...state.episodes[idx], ...data };
+      toast('Episode updated');
+    } else {
+      state.episodes.push({ id: uid('ep'), ...data });
+      toast('Episode added');
+    }
+    // Sort by episode number
+    state.episodes.sort((a, b) => (a.num || 0) - (b.num || 0));
+    saveState(); renderEpisodes(); closeModal('ep-modal');
+  });
+  document.getElementById('delete-ep').addEventListener('click', () => {
+    if (!editingEpId) return;
+    if (!confirm('Delete this episode?')) return;
+    state.episodes = state.episodes.filter(e => e.id !== editingEpId);
+    saveState(); renderEpisodes(); closeModal('ep-modal'); toast('Episode deleted');
+  });
+  document.getElementById('add-episode-btn')?.addEventListener('click', () => openEpModal());
+
+  function renderEpisodes() {
+    const container = document.getElementById('episode-grid');
+    if (!container) return;
+    if (state.episodes.length === 0) {
+      container.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><strong>No episodes planned yet</strong>Click "+ Add Episode" to start.</div>`;
+      return;
+    }
+    const statusTags = { planned: '', prepped: 'amber', recorded: 'gold', published: 'green' };
+    const statusLabels = { planned: 'Planned', prepped: 'Prepped', recorded: 'Recorded', published: 'Published' };
+
+    // Split into two columns
+    const half = Math.ceil(state.episodes.length / 2);
+    const col1 = state.episodes.slice(0, half);
+    const col2 = state.episodes.slice(half);
+
+    function renderEp(ep) {
+      const tag = statusTags[ep.status] ? `<small class="tag ${statusTags[ep.status]}">${statusLabels[ep.status]}</small>` : `<small class="tag">${statusLabels[ep.status] || 'Planned'}</small>`;
+      return `<div class="ep-card" onclick="openEpModal('${ep.id}')" style="cursor:pointer;">
+        <span class="ep-num">Episode ${String(ep.num).padStart(2,'0')} · ${ep.week || '—'}</span>
+        ${tag}
+        <div class="ep-title">${ep.title}</div>
+        <div class="ep-desc">${ep.desc || ''}</div>
+        <div class="ep-meta">${ep.theme ? `Theme · <strong>${ep.theme}</strong>` : ''}${ep.clips ? `  ·  Clips · <strong>${ep.clips}</strong>` : ''}</div>
+      </div>`;
+    }
+
+    container.innerHTML = `
+      <div>${col1.map(renderEp).join('')}</div>
+      <div>${col2.map(renderEp).join('')}</div>
+    `;
+  }
+
+  // ============= FILTER PILLS =============
+  document.querySelectorAll('.pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      const target = pill.dataset.target;
+      document.querySelectorAll(`.pill[data-target="${target}"]`).forEach(p => p.classList.remove('active'));
+      pill.classList.add('active');
+      if (target === 'linkedin') renderLinkedIn(pill.dataset.filter);
+      if (target === 'youtube') renderYouTube(pill.dataset.filter);
+    });
+  });
+
+  // ============= EXPORT / IMPORT =============
+  document.getElementById('open-data-menu').addEventListener('click', () => {
+    if (state.lastBackup) {
+      document.getElementById('last-backup').textContent = new Date(state.lastBackup).toLocaleString();
+    }
+    openModal('data-menu');
+  });
+  document.getElementById('btn-export').addEventListener('click', () => {
+    const data = JSON.stringify(state, null, 2);
+    const blob = new Blob([data], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `scaling-strivers-coo-${new Date().toISOString().split('T')[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    state.lastBackup = new Date().toISOString();
+    saveState();
+    document.getElementById('last-backup').textContent = new Date().toLocaleString();
+    toast('Data exported');
+  });
+  document.getElementById('btn-import').addEventListener('click', () => {
+    document.getElementById('import-file').click();
+  });
+  document.getElementById('import-file').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const imported = JSON.parse(event.target.result);
+        if (!confirm('Replace all current data with imported data?')) return;
+        state = { ...JSON.parse(JSON.stringify(defaultState)), ...imported };
+        saveState(); renderAll(); closeModal('data-menu'); toast('Data imported');
+      } catch (err) { toast('Import failed — invalid JSON', true); }
+    };
+    reader.readAsText(file);
+  });
+  document.getElementById('btn-reset-data').addEventListener('click', () => {
+    if (!confirm('Reset ALL data? This deletes everything including your custom ideas, experiments, leads.')) return;
+    if (!confirm('Really? This is permanent unless you exported first.')) return;
+    state = JSON.parse(JSON.stringify(defaultState));
+    saveState(); renderAll(); closeModal('data-menu'); toast('All data reset to defaults');
+  });
+
+  // ============= INITIAL RENDER =============
+  function renderAll() {
+    renderPipeline(); renderLivePipeline(); renderClients(); renderReviews();
+    renderLinkedIn(); renderYouTube(); renderExperiments(); renderLeadmags(); renderEpisodes();
+  }
+  renderAll();
+
+  (function checkBackupNudge() {
+    if (!state.lastBackup) return;
+    const daysSince = (Date.now() - new Date(state.lastBackup).getTime()) / (1000 * 60 * 60 * 24);
+    if (daysSince > 7) {
+      setTimeout(() => toast('It\'s been over a week since your last data export — consider backing up'), 1500);
+    }
+  })();
+</script>
+
+</body>
+</html>
